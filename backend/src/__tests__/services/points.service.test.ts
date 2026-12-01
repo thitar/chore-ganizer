@@ -1,3 +1,7 @@
+jest.mock('../../services/gamification.service', () => ({
+  ...jest.requireActual('../../services/gamification.service'),
+  awardBadges: jest.fn(),
+}))
 jest.mock('../../config/prisma', () => ({
   prisma: {
     pointLog: {
@@ -192,6 +196,16 @@ describe('pointsService.adjustPoints', () => {
     await pointsService.adjustPoints(5, -10, 'Deduction')
 
     expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(require('../../services/gamification.service').awardBadges).not.toHaveBeenCalled()
+  })
+
+  it('awards badges after a positive adjustment (crossing a points threshold unlocks badges)', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 5 })
+    prisma.pointLog.create.mockResolvedValue({ id: 1, userId: 5, amount: 150, type: 'ADJUSTMENT' })
+
+    await pointsService.adjustPoints(5, 150, 'Big bonus')
+
+    expect(require('../../services/gamification.service').awardBadges).toHaveBeenCalledWith(5)
   })
 })
 
