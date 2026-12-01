@@ -32,8 +32,8 @@ export function computeLevel(lifetimePoints: number): LevelInfo {
 // Lazy self-healing cache, mirroring getStreak's pattern below. Unlike
 // streak (which re-syncs weekly), lifetimePoints never re-syncs once
 // lifetimePointsSyncedAt is set — it has no natural staleness window and is
-// kept accurate going forward by incrementing it at every positive PointLog
-// write site (see assignment/recurring/points services), not by periodic
+// kept accurate going forward by the Points ledger (points.ledger.ts), which
+// increments it on every positive PointLog entry, not by periodic
 // recomputation. A null lifetimePointsSyncedAt means "never synced" (true
 // for every user immediately after the column was added), which triggers a
 // one-time backfill from the real PointLog history — this self-heal-on-

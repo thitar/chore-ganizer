@@ -223,6 +223,8 @@ Date-ordered Architectural Decision Records (ADRs).
 - ❌ First read slightly slower (backfill query), then cached thereafter
 - ❌ Requires discipline: every positive PointLog write site must increment cache in same transaction, or cache drifts
 
+**Amendment (2026-12-01):** The "requires discipline" consequence is gone. All `PointLog` writes now go through the Points ledger (`backend/src/services/points.ledger.ts`, `withLedger()`), which owns the cache increment and post-commit badge evaluation (issue #284). The lazy self-heal itself is unchanged. The discipline had already slipped: `adjustPoints` never called `awardBadges`.
+
 ### ADR-005: Multi-Agent Coding Setup — Hermes + Claude Code + OpenCode on docker.lab (2026-07-08)
 
 **Context:**

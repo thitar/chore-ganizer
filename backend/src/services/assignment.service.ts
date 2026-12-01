@@ -3,7 +3,7 @@ import { AppError } from '../middleware/errorHandler'
 import { generateOccurrences } from './recurring.service'
 import { notifyChoreAssigned, notifyParentsOfChoreCompletion, isNtfyConfigured, sendNtfy } from './notification.service'
 import { dueSoonBody } from './notification.formatters'
-import { awardBadges } from './gamification.service'
+import { withLedger } from './points.ledger'
 
 const TEMPLATE_SELECT = {
   select: { id: true, title: true, points: true, category: true, description: true },
@@ -160,25 +160,17 @@ export async function complete(assignmentId: number, userId: number, role: strin
 
   const pointsAwarded = assignment.template.points
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await withLedger(async (tx, ledger) => {
     await tx.choreAssignment.update({
       where: { id: assignmentId },
       data: { status: 'COMPLETED', completedAt: new Date(), pointsAwarded },
     })
-    await tx.pointLog.create({
-      data: {
-        userId: assignment.assignedToId,
-        amount: pointsAwarded,
-        type: 'EARNED',
-        reason: assignment.template.title,
-      },
+    await ledger.record({
+      userId: assignment.assignedToId,
+      amount: pointsAwarded,
+      type: 'EARNED',
+      reason: assignment.template.title,
     })
-    if (pointsAwarded > 0) {
-      await tx.user.update({
-        where: { id: assignment.assignedToId },
-        data: { lifetimePoints: { increment: pointsAwarded } },
-      })
-    }
     return tx.choreAssignment.findUnique({
       where: { id: assignmentId },
       include: {
@@ -187,8 +179,6 @@ export async function complete(assignmentId: number, userId: number, role: strin
       },
     })
   })
-
-  void awardBadges(assignment.assignedToId)
 
   if (updated) {
     void notifyParentsOfChoreCompletion(updated)
@@ -207,18 +197,16 @@ export async function uncomplete(assignmentId: number) {
 
   const originalPoints = assignment.pointsAwarded
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await withLedger(async (tx, ledger) => {
     await tx.choreAssignment.update({
       where: { id: assignmentId },
       data: { status: 'PENDING', completedAt: null, pointsAwarded: null },
     })
-    await tx.pointLog.create({
-      data: {
-        userId: assignment.assignedToId,
-        amount: -(originalPoints ?? 0),
-        type: 'REVERSED',
-        reason: assignment.template?.title ?? 'Unknown',
-      },
+    await ledger.record({
+      userId: assignment.assignedToId,
+      amount: -(originalPoints ?? 0),
+      type: 'REVERSED',
+      reason: assignment.template?.title ?? 'Unknown',
     })
     return tx.choreAssignment.findUnique({
       where: { id: assignmentId },

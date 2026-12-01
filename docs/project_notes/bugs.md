@@ -12,6 +12,15 @@ Date-ordered log of bugs and their solutions.
 
 ---
 
+### 2026-12-01 - Positive point adjustment didn't award points badges
+
+- **Issue**: A parent adjustment that took a child past 100 (or 500) lifetime points did not award `hundred-points`/`five-hundred-points`, so Flappy Bird stayed locked until the child's next chore completion. Found in the 2026-12-01 architecture review (#284).
+- **Root Cause**: ADR-006's invariant (positive PointLog → increment cache, then evaluate badges) was hand-copied at each write site; `points.service.adjustPoints` copied the increment but not the `awardBadges` call.
+- **Solution**: New Points ledger module (`services/points.ledger.ts`, `withLedger()`) is the only writer of `PointLog`; it increments the cache and fires `awardBadges` after commit for every credited user.
+- **Prevention**: Never write `PointLog` directly. Real-DB test in `points.test.ts` asserts cache == sum of positive entries across adjust/complete/uncomplete.
+
+---
+
 ### 2026-09-06 - Games nav hidden from children who unlocked Snake but not Pong
 
 - **Issue**: A child who earned `twenty-chores` (unlocks Snake) but not `ten-chores` (unlocks Pong) had a playable Snake card on `/games` but no nav entry pointing there — `TopNav` and `BottomTabBar` both gated the Games link on `games?.pong.unlocked` alone. Found by the automated reviewer during PR #232, six commits after the games feature shipped.

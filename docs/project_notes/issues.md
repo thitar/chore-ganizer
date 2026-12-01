@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-01 — Architecture review + Points ledger module (v3.15.1, closes #284)
+- Architecture review filed as #284–#289 (report: `docs/architecture/2026-12-01-architecture-review.html`). Implemented #284: `withLedger()` now owns all PointLog writes, the lifetimePoints increment and badge evaluation; fixes the adjustment-badge bug.
+
+---
+
 ### 2026-09-06 — Snake tests + generalized GamesPage + APP_VERSION 3.7.0 (PR #232, closes #222)
 
 - **Status**: Completed (squash-merged to main as `b00e7ce`; images `3.7.0` auto-published to ghcr)
