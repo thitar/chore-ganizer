@@ -6,7 +6,7 @@ import * as choreInstance from './chore-instance'
 
 const NUDGE_COOLDOWN_MS = 15 * 60 * 1000
 
-export async function nudge({ id, type, parentId }: { id: number; type: 'REGULAR' | 'RECURRING'; parentId: number }) {
+export async function nudge({ id, type, parentId }: { id: number; type: choreInstance.ChoreType; parentId: number }) {
   const [row, parent] = await Promise.all([
     choreInstance.load({ id, type }),
     prisma.user.findUnique({ where: { id: parentId }, select: { name: true } }),
@@ -25,7 +25,7 @@ export async function nudge({ id, type, parentId }: { id: number; type: 'REGULAR
   const claimed = await choreInstance.claimNudge({ id, type }, new Date(Date.now() - NUDGE_COOLDOWN_MS))
   if (!claimed) {
     const current = await choreInstance.load({ id, type })
-    if (!current || current.status !== 'PENDING') {
+    if (!current || !current.template || current.status !== 'PENDING') {
       throw new AppError('Only pending chores can be nudged', 409)
     }
     throw new AppError('You already nudged this chore. Try again soon.', 429)

@@ -16,7 +16,7 @@ export async function listOverdue(now = new Date()) {
   return items.map(choreInstance.toDto)
 }
 
-type CancelInput = { id: number; type: 'REGULAR' | 'RECURRING'; penalty?: number }
+type CancelInput = choreInstance.ChoreRef & { penalty?: number }
 
 export async function cancel(data: CancelInput) {
   const penalty = data.penalty ?? 0
@@ -26,6 +26,6 @@ export async function cancel(data: CancelInput) {
   return choreInstance.toDto(await choreInstance.cancel({ id: data.id, type: data.type }, penalty))
 }
 
-export async function reschedule(data: { id: number; type: 'REGULAR' | 'RECURRING'; dueDate: string }) {
+export async function reschedule(data: choreInstance.ChoreRef & { dueDate: string }) {
   return choreInstance.toDto(await choreInstance.reschedule({ id: data.id, type: data.type }, new Date(data.dueDate)))
 }

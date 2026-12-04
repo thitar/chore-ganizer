@@ -111,7 +111,7 @@ export async function delete_(assignmentId: number) {
 export async function notifyDueSoon(
   items: Array<{
     id: number
-    type: 'REGULAR' | 'RECURRING'
+    type: choreInstance.ChoreType
     dueDate: string
     status: string
     dueNotifiedAt: string | null

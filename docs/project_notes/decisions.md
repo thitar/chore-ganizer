@@ -263,3 +263,25 @@ Date-ordered Architectural Decision Records (ADRs).
 - ❌ Requires Thitar to register GitHub SSH keys / Forgejo creds when new repos are added (one-time per remote).
 - ❌ Two memory conventions coexist at the Hermes level (`project_notes` for user repos, `docs/memory` for legacy Hermes repos) — contained by the convention-aware skill, but a future agent must not "unify" them blindly.
 - ❌ Mandatory review gate means Hermes cannot autonomously merge/close PRs; human in the loop for every push.
+
+### ADR-011: Chore Instance Module Owns Both Chore Tables (2026-12-04)
+
+**Context:**
+- `ChoreAssignment` (REGULAR) and `RecurringOccurrence` (RECURRING) model one concept, a dated chore assigned to one person, but five backend services branched on the two tables by hand (13 dispatch sites, #285): completion, overdue cancel, due/overdue notification stamps, nudge, and list DTO mapping.
+- The copies had already drifted in small ways (e.g. the push sweeps ignored whether their dedup claim won).
+
+**Decision:**
+- `backend/src/services/chore-instance.ts` is the only module that touches both tables. Callers address a chore as `{ id, type }` and get one `ChoreInstance` shape (serialized by `toDto`) for both. Inside it, one adapter per table sits behind a single internal seam.
+- It owns the lifecycle (complete, uncomplete, cancel, reschedule) and the dedup stamps (due/overdue notified, nudge cooldown). Point entries still go through the Points ledger (`withLedger`).
+- Keep the tables separate (no schema merge) and keep the HTTP routes and frontend as they are; the frontend's `completeAssignment(id, type)` still picks one of two endpoints.
+- Uncomplete and reschedule stay REGULAR-only, now as explicit 400 guards in the module rather than implicit gaps. `PARTIALLY_COMPLETE` stays inert (ADR-007); when it is designed, this module is its home.
+
+**Alternatives Considered:**
+- Merge the two tables into one → Rejected for now: a data migration for a solo/family deployment with no functional gain the module doesn't already give.
+- A generic `claim(ref, field, where)` stamp helper → Rejected: a pass-through that would leak column names to callers; named operations (`markDueNotified`, `markOverdueNotified`, `claimNudge`/`releaseNudge`) keep the interface small.
+
+**Consequences:**
+- ✅ Status transitions and stamps change in one place; behavior is tested once per type in `chore-instance.test.ts`.
+- ✅ Mutation responses share one shape across both chore types.
+- ❌ Caller unit tests still mock Prisma tables rather than the module, so they couple to the module's queries.
+- A unified frontend endpoint (`/api/chores/:type/:id/complete`) remains a possible follow-up.

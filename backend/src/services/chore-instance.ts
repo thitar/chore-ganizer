@@ -65,8 +65,8 @@ export interface ChoreWhere {
 
 type Db = Parameters<Parameters<typeof prisma.$transaction>[0]>[0] | typeof prisma
 
-// Shared column writes and conditions, valid on both tables.
-interface Stamp {
+// Column writes and update conditions over the columns both tables share.
+interface SharedUpdate {
   status?: string
   completedAt?: Date | null
   cancelledAt?: Date
@@ -77,7 +77,7 @@ interface Stamp {
   overdueNotifiedAt?: Date | null
   lastNudgedAt?: Date | null
 }
-interface Guard {
+interface SharedCondition {
   id?: number
   status?: string
   dueNotifiedAt?: null
@@ -90,8 +90,8 @@ interface Adapter {
   noun: 'Assignment' | 'Occurrence'
   find(db: Db, id: number): Promise<ChoreInstance | null>
   findMany(where: ChoreWhere): Promise<ChoreInstance[]>
-  update(db: Db, id: number, data: Stamp): Promise<unknown>
-  updateMany(db: Db, where: Guard, data: Stamp): Promise<{ count: number }>
+  update(db: Db, id: number, data: SharedUpdate): Promise<unknown>
+  updateMany(db: Db, where: SharedCondition, data: SharedUpdate): Promise<{ count: number }>
 }
 
 const TEMPLATE_SELECT = {
@@ -190,16 +190,10 @@ const adapters: Record<ChoreType, Adapter> = {
 
 const dueDay = (d: Date) => d.toISOString().split('T')[0]
 
-async function loadOrThrow(ref: ChoreRef): Promise<ChoreInstance> {
+async function loadOrThrow(ref: ChoreRef, db: Db = prisma): Promise<ChoreInstance> {
   const adapter = adapters[ref.type]
-  const instance = await adapter.find(prisma, ref.id)
+  const instance = await adapter.find(db, ref.id)
   if (!instance) throw new AppError(`${adapter.noun} not found`, 404)
-  return instance
-}
-
-async function reload(db: Db, ref: ChoreRef): Promise<ChoreInstance> {
-  const instance = await adapters[ref.type].find(db, ref.id)
-  if (!instance) throw new AppError(`${adapters[ref.type].noun} not found`, 404)
   return instance
 }
 
@@ -237,7 +231,7 @@ export async function complete(ref: ChoreRef, actor: { userId: number; role: str
       pointsAwarded: template.points,
     })
     await ledger.record({ userId: instance.assignedToId, amount: template.points, type: 'EARNED', reason: template.title })
-    return reload(tx, ref)
+    return loadOrThrow(ref, tx)
   })
 
   void notifyParentsOfChoreCompletion({ id: completed.id, template, dueDate: completed.dueDate })
@@ -247,7 +241,7 @@ export async function complete(ref: ChoreRef, actor: { userId: number; role: str
 export async function uncomplete(ref: ChoreRef): Promise<ChoreInstance> {
   if (ref.type !== 'REGULAR') throw new AppError('Only regular chores can be uncompleted', 400)
   const instance = await loadOrThrow(ref)
-  if (instance.status !== 'COMPLETED') throw new AppError('Assignment is not completed', 409)
+  if (instance.status !== 'COMPLETED') throw new AppError(`${adapters[ref.type].noun} is not completed`, 409)
 
   return withLedger(async (tx, ledger) => {
     await adapters[ref.type].update(tx, ref.id, { status: 'PENDING', completedAt: null, pointsAwarded: null })
@@ -257,7 +251,7 @@ export async function uncomplete(ref: ChoreRef): Promise<ChoreInstance> {
       type: 'REVERSED',
       reason: instance.template?.title ?? 'Unknown',
     })
-    return reload(tx, ref)
+    return loadOrThrow(ref, tx)
   })
 }
 
@@ -280,7 +274,7 @@ export async function cancel(ref: ChoreRef, penalty: number): Promise<ChoreInsta
         reason: `Overdue: ${instance.template?.title ?? 'Unknown'}`,
       })
     }
-    return reload(tx, ref)
+    return loadOrThrow(ref, tx)
   })
 }
 
@@ -295,7 +289,7 @@ export async function reschedule(ref: ChoreRef, dueDate: Date): Promise<ChoreIns
     { dueDate, dueNotifiedAt: null, overdueNotifiedAt: null }
   )
   if (count === 0) throw new AppError('Only pending chores can be rescheduled', 409)
-  return reload(prisma, ref)
+  return loadOrThrow(ref)
 }
 
 // Dedup stamps. Each claims the stamp only if it is still unset, so two

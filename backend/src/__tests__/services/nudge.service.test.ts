@@ -177,6 +177,22 @@ describe('nudgeService.nudge', () => {
     expect(sendNtfy).not.toHaveBeenCalled()
   })
 
+  it('returns 409 when the recurring chore is deleted between the first read and the gate', async () => {
+    const occurrence = {
+      ...pendingAssignment,
+      id: 9,
+      chore: { choreTemplateId: 3, template: pendingAssignment.template },
+    }
+    prisma.recurringOccurrence.findUnique
+      .mockResolvedValueOnce(occurrence)
+      .mockResolvedValue({ ...occurrence, chore: null })
+    prisma.user.findUnique.mockResolvedValue({ name: 'Dad' })
+    prisma.recurringOccurrence.updateMany.mockResolvedValue({ count: 0 })
+
+    await expect(nudgeService.nudge({ id: 9, type: 'RECURRING', parentId: 1 })).rejects.toMatchObject({ statusCode: 409 })
+    expect(sendNtfy).not.toHaveBeenCalled()
+  })
+
   it('returns 502 and reverts the cooldown when the push fails to deliver', async () => {
     prisma.choreAssignment.findUnique.mockResolvedValue(pendingAssignment)
     prisma.user.findUnique.mockResolvedValue({ name: 'Dad' })
