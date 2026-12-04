@@ -47,6 +47,8 @@ describe('notifyOverdue', () => {
   beforeEach(() => {
     prisma.choreAssignment.findMany.mockResolvedValue([REGULAR])
     prisma.recurringOccurrence.findMany.mockResolvedValue([RECURRING])
+    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 1 })
+    prisma.recurringOccurrence.updateMany.mockResolvedValue({ count: 1 })
     prisma.user.findMany.mockResolvedValue([
       { ntfyTopic: 'dad-topic' },
       { ntfyTopic: null },
@@ -80,6 +82,21 @@ describe('notifyOverdue', () => {
       where: { id: 7, overdueNotifiedAt: null },
       data: { overdueNotifiedAt: expect.any(Date) },
     })
+    fetchSpy.mockRestore()
+  })
+
+  it('skips a chore whose overdue stamp another sweep already claimed', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response())
+    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 0 })
+
+    await notifyOverdue(new Date('2026-08-03T06:00:00Z'))
+
+    // only the RECURRING item is still ours to send: child + dad
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(fetchSpy).not.toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: 'Wash Dishes — overdue' })
+    )
     fetchSpy.mockRestore()
   })
 

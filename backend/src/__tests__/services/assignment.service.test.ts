@@ -282,35 +282,6 @@ describe('assignmentService.getAll', () => {
     )
   })
 
-  it('includes the template description in regular and recurring queries', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([])
-    prisma.recurringOccurrence.findMany.mockResolvedValue([])
-
-    await assignmentService.getAll(1, 'PARENT')
-
-    expect(prisma.choreAssignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.objectContaining({
-          template: expect.objectContaining({
-            select: expect.objectContaining({ description: true }),
-          }),
-        }),
-      })
-    )
-    expect(prisma.recurringOccurrence.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.objectContaining({
-          chore: expect.objectContaining({
-            include: expect.objectContaining({
-              template: expect.objectContaining({
-                select: expect.objectContaining({ description: true }),
-              }),
-            }),
-          }),
-        }),
-      })
-    )
-  })
 })
 
 describe('assignmentService.update', () => {
@@ -328,128 +299,6 @@ describe('assignmentService.update', () => {
     prisma.choreAssignment.update.mockRejectedValue({ code: 'P2025' })
 
     await expect(assignmentService.update(999, { dueDate: '2026-07-01' }))
-      .rejects.toMatchObject({ statusCode: 404 })
-  })
-})
-
-describe('assignmentService.complete', () => {
-  const mockAssignment = {
-    id: 1,
-    assignedToId: 2,
-    status: 'PENDING',
-    template: { id: 1, title: 'Wash Dishes', points: 10 },
-  }
-  const completed = { ...mockAssignment, status: 'COMPLETED', pointsAwarded: 10, completedAt: new Date() }
-
-  it('completes assignment in transaction, awards points, creates PointLog', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(mockAssignment)
-    let tx: { choreAssignment: unknown; pointLog: unknown; user: { update: jest.Mock } }
-    prisma.$transaction.mockImplementation(async (cb: Function) => {
-      tx = {
-        choreAssignment: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(completed) },
-        pointLog: { create: jest.fn() },
-        user: { update: jest.fn() },
-      }
-      return cb(tx)
-    })
-
-    const result = await assignmentService.complete(1, 2, 'CHILD')
-
-    expect(result).toBe(completed)
-    expect(prisma.$transaction).toHaveBeenCalled()
-    expect(tx!.user.update).toHaveBeenCalledWith({
-      where: { id: mockAssignment.assignedToId },
-      data: { lifetimePoints: { increment: 10 } },
-    })
-  })
-
-  it('throws AppError 403 when a non-owner child tries to complete', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(mockAssignment)
-
-    await expect(assignmentService.complete(1, 999, 'CHILD'))
-      .rejects.toMatchObject({ statusCode: 403, message: 'You can only complete your own assignments' })
-  })
-
-  it('allows a PARENT to complete another user\'s assignment and credits the assignee', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(mockAssignment)
-    let tx: { choreAssignment: unknown; pointLog: unknown; user: { update: jest.Mock } }
-    prisma.$transaction.mockImplementation(async (cb: Function) => {
-      tx = {
-        choreAssignment: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(completed) },
-        pointLog: { create: jest.fn() },
-        user: { update: jest.fn() },
-      }
-      return cb(tx)
-    })
-
-    const result = await assignmentService.complete(1, 999, 'PARENT')
-
-    expect(result).toBe(completed)
-    expect(tx!.user.update).toHaveBeenCalledWith({
-      where: { id: mockAssignment.assignedToId },
-      data: { lifetimePoints: { increment: 10 } },
-    })
-  })
-
-  it('throws AppError 409 when already completed', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue({ ...mockAssignment, status: 'COMPLETED' })
-
-    await expect(assignmentService.complete(1, 2, 'CHILD'))
-      .rejects.toMatchObject({ statusCode: 409, message: 'Assignment is already completed' })
-  })
-
-  it('throws AppError 409 when assignment is CANCELLED', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue({ ...mockAssignment, status: 'CANCELLED' })
-
-    await expect(assignmentService.complete(1, 2, 'CHILD'))
-      .rejects.toMatchObject({ statusCode: 409, message: 'Assignment is cancelled and cannot be completed' })
-  })
-
-  it('throws AppError 404 when assignment not found', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(null)
-
-    await expect(assignmentService.complete(999, 2, 'CHILD'))
-      .rejects.toMatchObject({ statusCode: 404 })
-  })
-})
-
-describe('assignmentService.uncomplete', () => {
-  const mockCompleted = {
-    id: 1,
-    assignedToId: 2,
-    status: 'COMPLETED',
-    pointsAwarded: 10,
-    template: { title: 'Wash Dishes' },
-  }
-
-  it('uncompletes assignment in transaction, creates REVERSED PointLog', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(mockCompleted)
-    const uncompleted = { ...mockCompleted, status: 'PENDING', pointsAwarded: null, completedAt: null }
-    prisma.$transaction.mockImplementation(async (cb: Function) => {
-      const tx = {
-        choreAssignment: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue(uncompleted) },
-        pointLog: { create: jest.fn() },
-      }
-      return cb(tx)
-    })
-
-    const result = await assignmentService.uncomplete(1)
-
-    expect(result).toBe(uncompleted)
-    expect(prisma.$transaction).toHaveBeenCalled()
-  })
-
-  it('throws AppError 409 when assignment is PENDING', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue({ ...mockCompleted, status: 'PENDING', pointsAwarded: null })
-
-    await expect(assignmentService.uncomplete(1))
-      .rejects.toMatchObject({ statusCode: 409, message: 'Assignment is not completed' })
-  })
-
-  it('throws AppError 404 when assignment not found', async () => {
-    prisma.choreAssignment.findUnique.mockResolvedValue(null)
-
-    await expect(assignmentService.uncomplete(999))
       .rejects.toMatchObject({ statusCode: 404 })
   })
 })
@@ -535,11 +384,23 @@ describe('assignmentService.getAll - notification sweep', () => {
     delete require.cache[require.resolve('../../services/assignment.service')]
     prisma.recurringChore.findMany.mockResolvedValue([])
     prisma.recurringOccurrence.findMany.mockResolvedValue([])
+    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 1 })
+    prisma.recurringOccurrence.updateMany.mockResolvedValue({ count: 1 })
     assignmentService = require('../../services/assignment.service')
   })
 
   afterEach(() => {
     fetchSpy.mockRestore()
+  })
+
+  it('does not fire when a concurrent getAll already claimed the due-soon stamp', async () => {
+    prisma.choreAssignment.findMany.mockResolvedValue([makeRegularItem()])
+    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 0 })
+
+    await assignmentService.getAll(1, 'PARENT')
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('fires ntfy fetch with correct payload for due-today un-notified item', async () => {

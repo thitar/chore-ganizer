@@ -1,7 +1,6 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
-import { withLedger } from './points.ledger'
-import { notifyParentsOfChoreCompletion } from './notification.service'
+import * as choreInstance from './chore-instance'
 
 function toUtcDate(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -115,55 +114,7 @@ async function generateOccurrencesInner(from: Date, to: Date): Promise<void> {
 }
 
 export async function completeOccurrence(occurrenceId: number, userId: number, role: string) {
-  const occurrence = await prisma.recurringOccurrence.findUnique({
-    where: { id: occurrenceId },
-    include: { chore: { include: { template: true } } },
-  })
-  if (!occurrence) throw new AppError('Occurrence not found', 404)
-  if (occurrence.assignedToId !== userId && role !== 'PARENT') {
-    throw new AppError('You can only complete your own occurrences', 403)
-  }
-  if (occurrence.status === 'COMPLETED') {
-    throw new AppError('Occurrence is already completed', 409)
-  }
-  if (occurrence.status === 'CANCELLED') {
-    throw new AppError('Occurrence is cancelled and cannot be completed', 409)
-  }
-
-  if (!occurrence.chore) {
-    throw new AppError('Recurring chore not found', 404)
-  }
-  const pointsAwarded = occurrence.chore.template.points
-  const reason = occurrence.chore.template.title
-
-  const result = await withLedger(async (tx, ledger) => {
-    await tx.recurringOccurrence.update({
-      where: { id: occurrenceId },
-      data: { status: 'COMPLETED', completedAt: new Date(), pointsAwarded },
-    })
-    await ledger.record({
-      userId: occurrence.assignedToId,
-      amount: pointsAwarded,
-      type: 'EARNED',
-      reason,
-    })
-    return tx.recurringOccurrence.findUnique({
-      where: { id: occurrenceId },
-      include: {
-        chore: {
-          include: {
-            template: { select: { id: true, title: true, points: true, category: true } },
-          },
-        },
-        assignedTo: { select: { id: true, name: true, color: true } },
-      },
-    })
-  })
-  if (result?.chore) {
-    void notifyParentsOfChoreCompletion({ id: result.id, template: result.chore.template, dueDate: result.dueDate })
-  }
-
-  return result
+  return choreInstance.toDto(await choreInstance.complete({ id: occurrenceId, type: 'RECURRING' }, { userId, role }))
 }
 
 export async function delete_(id: number) {
