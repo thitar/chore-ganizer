@@ -5,7 +5,7 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.15.2] - 2026-12-04
+## [3.16.0] - 2026-12-04
 
 ### Changed
 - New Chore Instance module (`backend/src/services/chore-instance.ts`) is the one place that handles both chore tables (`ChoreAssignment` = REGULAR, `RecurringOccurrence` = RECURRING). Completion, uncompletion, overdue cancel/reschedule, due/overdue notification stamps and the nudge cooldown now go through it; the assignment, recurring, overdue, overdue-notification and nudge services no longer branch on chore type (#285). Uncomplete and reschedule stay REGULAR-only on purpose.

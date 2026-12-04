@@ -12,7 +12,7 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
-### 2026-12-04 — Chore Instance module (v3.15.2, closes #285)
+### 2026-12-04 — Chore Instance module (v3.16.0, closes #285)
 - `backend/src/services/chore-instance.ts` owns both chore tables behind `{id, type}`; five services stopped branching on REGULAR/RECURRING. Also fixed double-sends in the due/overdue push sweeps and a navigation race in `e2e/overdue.spec.ts`.
 
 ---
