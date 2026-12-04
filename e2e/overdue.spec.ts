@@ -15,7 +15,11 @@ test.describe('Overdue chore management', () => {
     await login(page, DAD)
 
     await goToManageLink(page, 'Assignments')
-    await page.getByText('Assign Chore').click()
+    // The router renders navigations in a React transition, so the dashboard
+    // (which has its own "Assign Chore" button and dialog) stays on screen and
+    // clickable until the Assignments page has rendered. Wait for it first.
+    await expect(page.getByRole('heading', { name: 'Chore Assignments' })).toBeVisible()
+    await page.getByRole('button', { name: 'Assign Chore' }).click()
     // Templates are returned in title order ("Clean Room", "Make Bed", "Take
     // Out Trash", "Wash Dishes"), so index 1 is "Clean Room". index 1 of the
     // assignee select is Alice (children sorted by name).

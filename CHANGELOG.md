@@ -5,6 +5,16 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.15.2] - 2026-12-04
+
+### Changed
+- New Chore Instance module (`backend/src/services/chore-instance.ts`) is the one place that handles both chore tables (`ChoreAssignment` = REGULAR, `RecurringOccurrence` = RECURRING). Completion, uncompletion, overdue cancel/reschedule, due/overdue notification stamps and the nudge cooldown now go through it; the assignment, recurring, overdue, overdue-notification and nudge services no longer branch on chore type (#285). Uncomplete and reschedule stay REGULAR-only on purpose.
+- Complete, uncomplete, cancel and reschedule responses now return the same chore-instance shape as the assignment and overdue lists (`dueDate` as `YYYY-MM-DD`, plus `cancelledAt`/`penaltyPoints`/`overdueNotifiedAt`), for both chore types.
+
+### Fixed
+- The due-today and overdue push sweeps sent a notification even when a concurrent sweep had already claimed it, so two overlapping page loads could double-notify. Only the sweep that wins the claim now sends.
+- `e2e/overdue.spec.ts` could click the dashboard's "Assign Chore" button while the Assignments page was still rendering, failing intermittently; it now waits for the page.
+
 ## [3.15.1] - 2026-12-01
 
 ### Fixed

@@ -1,9 +1,9 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { generateOccurrences } from './recurring.service'
-import { notifyChoreAssigned, notifyParentsOfChoreCompletion, isNtfyConfigured, sendNtfy } from './notification.service'
+import { notifyChoreAssigned, isNtfyConfigured, sendNtfy } from './notification.service'
 import { dueSoonBody } from './notification.formatters'
-import { withLedger } from './points.ledger'
+import * as choreInstance from './chore-instance'
 
 const TEMPLATE_SELECT = {
   select: { id: true, title: true, points: true, category: true, description: true },
@@ -68,64 +68,7 @@ export async function getAll(userId: number, role: string, fromStr?: string, toS
   const dateFilter = from && to ? { dueDate: { gte: from, lte: to } } : {}
   const where = { ...roleFilter, ...dateFilter }
 
-  const [assignments, occurrences] = await Promise.all([
-    prisma.choreAssignment.findMany({
-      where,
-      include: {
-        template: TEMPLATE_SELECT,
-        assignedTo: { select: { id: true, name: true, color: true, ntfyTopic: true } },
-      },
-      orderBy: { dueDate: 'asc' },
-    }),
-    prisma.recurringOccurrence.findMany({
-      where,
-      include: {
-        chore: {
-          include: {
-            template: TEMPLATE_SELECT,
-          },
-        },
-        assignedTo: { select: { id: true, name: true, color: true, ntfyTopic: true } },
-      },
-      orderBy: { dueDate: 'asc' },
-    }),
-  ])
-
-  const regular = assignments.map((a) => ({
-    id: a.id,
-    type: 'REGULAR' as const,
-    choreTemplateId: a.choreTemplateId,
-    assignedToId: a.assignedToId,
-    dueDate: a.dueDate.toISOString().split('T')[0],
-    status: a.status,
-    completedAt: a.completedAt?.toISOString() ?? null,
-    pointsAwarded: a.pointsAwarded,
-    notes: a.notes,
-    dueNotifiedAt: a.dueNotifiedAt?.toISOString() ?? null,
-    createdAt: a.createdAt.toISOString(),
-    template: a.template,
-    assignedTo: a.assignedTo,
-  }))
-
-  const recurring = occurrences
-    .filter((o) => o.chore !== null)
-    .map((o) => ({
-      id: o.id,
-      type: 'RECURRING' as const,
-      choreTemplateId: o.chore!.choreTemplateId,
-      assignedToId: o.assignedToId,
-      dueDate: o.dueDate.toISOString().split('T')[0],
-      status: o.status,
-      completedAt: o.completedAt?.toISOString() ?? null,
-      pointsAwarded: o.pointsAwarded,
-      dueNotifiedAt: o.dueNotifiedAt?.toISOString() ?? null,
-      notes: null,
-      createdAt: o.createdAt.toISOString(),
-      template: o.chore!.template,
-      assignedTo: o.assignedTo,
-    }))
-
-  const combined = [...regular, ...recurring].sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const combined = (await choreInstance.list(where)).map(choreInstance.toDto)
   void notifyDueSoon(combined)
   return combined
 }
@@ -149,75 +92,11 @@ export async function update(
 }
 
 export async function complete(assignmentId: number, userId: number, role: string) {
-  const assignment = await prisma.choreAssignment.findUnique({
-    where: { id: assignmentId },
-    include: { template: true },
-  })
-  if (!assignment) throw new AppError('Assignment not found', 404)
-  if (assignment.assignedToId !== userId && role !== 'PARENT') throw new AppError('You can only complete your own assignments', 403)
-  if (assignment.status === 'COMPLETED') throw new AppError('Assignment is already completed', 409)
-  if (assignment.status === 'CANCELLED') throw new AppError('Assignment is cancelled and cannot be completed', 409)
-
-  const pointsAwarded = assignment.template.points
-
-  const updated = await withLedger(async (tx, ledger) => {
-    await tx.choreAssignment.update({
-      where: { id: assignmentId },
-      data: { status: 'COMPLETED', completedAt: new Date(), pointsAwarded },
-    })
-    await ledger.record({
-      userId: assignment.assignedToId,
-      amount: pointsAwarded,
-      type: 'EARNED',
-      reason: assignment.template.title,
-    })
-    return tx.choreAssignment.findUnique({
-      where: { id: assignmentId },
-      include: {
-        template: TEMPLATE_SELECT,
-        assignedTo: { select: { id: true, name: true, color: true, ntfyTopic: true } },
-      },
-    })
-  })
-
-  if (updated) {
-    void notifyParentsOfChoreCompletion(updated)
-  }
-
-  return updated
+  return choreInstance.toDto(await choreInstance.complete({ id: assignmentId, type: 'REGULAR' }, { userId, role }))
 }
 
 export async function uncomplete(assignmentId: number) {
-  const assignment = await prisma.choreAssignment.findUnique({
-    where: { id: assignmentId },
-    include: { template: { select: { title: true } } },
-  })
-  if (!assignment) throw new AppError('Assignment not found', 404)
-  if (assignment.status !== 'COMPLETED') throw new AppError('Assignment is not completed', 409)
-
-  const originalPoints = assignment.pointsAwarded
-
-  const updated = await withLedger(async (tx, ledger) => {
-    await tx.choreAssignment.update({
-      where: { id: assignmentId },
-      data: { status: 'PENDING', completedAt: null, pointsAwarded: null },
-    })
-    await ledger.record({
-      userId: assignment.assignedToId,
-      amount: -(originalPoints ?? 0),
-      type: 'REVERSED',
-      reason: assignment.template?.title ?? 'Unknown',
-    })
-    return tx.choreAssignment.findUnique({
-      where: { id: assignmentId },
-      include: {
-        template: TEMPLATE_SELECT,
-        assignedTo: { select: { id: true, name: true, color: true, ntfyTopic: true } },
-      },
-    })
-  })
-
-  return updated
+  return choreInstance.toDto(await choreInstance.uncomplete({ id: assignmentId, type: 'REGULAR' }))
 }
 
 export async function delete_(assignmentId: number) {
@@ -263,20 +142,10 @@ export async function notifyDueSoon(
       dueDate: new Date(item.dueDate + 'T00:00:00Z'),
     })
 
-    // Optimistic write: mark as notified BEFORE the async network call.
-    // This eliminates the race window where concurrent getAll() calls could
-    // both see dueNotifiedAt: null and send duplicate notifications.
-    if (item.type === 'REGULAR') {
-      await prisma.choreAssignment.updateMany({
-        where: { id: item.id, dueNotifiedAt: null },
-        data: { dueNotifiedAt: new Date() },
-      })
-    } else {
-      await prisma.recurringOccurrence.updateMany({
-        where: { id: item.id, dueNotifiedAt: null },
-        data: { dueNotifiedAt: new Date() },
-      })
-    }
+    // Optimistic claim BEFORE the async network call: concurrent getAll()
+    // calls can both see dueNotifiedAt: null, but only one wins the claim,
+    // and only the winner sends.
+    if (!(await choreInstance.markDueNotified({ id: item.id, type: item.type }))) continue
 
     const ok = await sendNtfy(topic, title, body, { priority, tags, click })
     if (ok) notified.add(item.id)

@@ -12,6 +12,15 @@ Date-ordered log of bugs and their solutions.
 
 ---
 
+### 2026-12-04 - Push sweeps ignored a lost dedup claim; e2e clicked the previous page during navigation
+
+- **Issue**: (1) `notifyDueSoon` and `notifyOverdue` stamped `dueNotifiedAt`/`overdueNotifiedAt` with a guarded `updateMany` before sending, but sent even when the claim matched 0 rows, so two overlapping sweeps could both notify. (2) `e2e/overdue.spec.ts` failed intermittently at "Save Assignment" or the due-date fill.
+- **Root Cause**: (1) The claim's `count` was never read. (2) `BrowserRouter` has `v7_startTransition`, so after `goToManageLink` the dashboard stays rendered (and clickable) until the Assignments page commits; the spec opened the dashboard's own "Assign Chore" dialog, which then unmounted mid-fill. Waiting for the URL is not enough.
+- **Solution**: (1) `chore-instance.markDueNotified/markOverdueNotified` return whether the claim won; sweeps `continue` when it didn't. (2) The spec waits for the "Chore Assignments" heading before clicking.
+- **Prevention**: After a client-side navigation in e2e, wait for something only the destination page renders. Note: specs that share seeded users (e.g. `overdue` + `phase-05-points-happy-path`, both on Alice) still interfere when run in parallel workers.
+
+---
+
 ### 2026-12-01 - Positive point adjustment didn't award points badges
 
 - **Issue**: A parent adjustment that took a child past 100 (or 500) lifetime points did not award `hundred-points`/`five-hundred-points`, so Flappy Bird stayed locked until the child's next chore completion. Found in the 2026-12-01 architecture review (#284).
