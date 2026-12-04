@@ -128,8 +128,8 @@ describe('complete', () => {
 
     const done = await choreInstance.complete(ref, child)
 
-    expect(table.update).toHaveBeenCalledWith({
-      where: { id: ref.id },
+    expect(table.updateMany).toHaveBeenCalledWith({
+      where: { id: ref.id, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
       data: { status: 'COMPLETED', completedAt: expect.any(Date), pointsAwarded: 10 },
     })
     expect(db.pointLog.create).toHaveBeenCalledWith({
@@ -170,6 +170,22 @@ describe('complete', () => {
     expect(db.pointLog.create).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [REGULAR, assignmentRow, 'Assignment is already completed'],
+    [RECURRING, occurrenceRow, 'Occurrence is already completed'],
+  ] as const)(
+    '%o: 409 and no EARNED entry when a concurrent request completed it first (lost race)',
+    async (ref, row, message) => {
+      const table = ref.type === 'REGULAR' ? db.choreAssignment : db.recurringOccurrence
+      table.findUnique.mockResolvedValue(row())
+      table.updateMany.mockResolvedValue({ count: 0 })
+
+      await expect(choreInstance.complete(ref, child)).rejects.toMatchObject({ statusCode: 409, message })
+      expect(db.pointLog.create).not.toHaveBeenCalled()
+      expect(notifyParentsOfChoreCompletion).not.toHaveBeenCalled()
+    }
+  )
+
   it('404 "Recurring chore not found" for an orphaned occurrence', async () => {
     db.recurringOccurrence.findUnique.mockResolvedValue(occurrenceRow({ chore: null }))
     await expect(choreInstance.complete(RECURRING, child)).rejects.toMatchObject({
@@ -187,14 +203,25 @@ describe('uncomplete', () => {
 
     const reverted = await choreInstance.uncomplete(REGULAR)
 
-    expect(db.choreAssignment.update).toHaveBeenCalledWith({
-      where: { id: 1 },
+    expect(db.choreAssignment.updateMany).toHaveBeenCalledWith({
+      where: { id: 1, status: 'COMPLETED' },
       data: { status: 'PENDING', completedAt: null, pointsAwarded: null },
     })
     expect(db.pointLog.create).toHaveBeenCalledWith({
       data: { userId: 3, amount: -10, type: 'REVERSED', reason: 'Dishes' },
     })
     expect(reverted.status).toBe('PENDING')
+  })
+
+  it('409 and no REVERSED entry when a concurrent request uncompleted it first (lost race)', async () => {
+    db.choreAssignment.findUnique.mockResolvedValue(assignmentRow({ status: 'COMPLETED', pointsAwarded: 10 }))
+    db.choreAssignment.updateMany.mockResolvedValue({ count: 0 })
+
+    await expect(choreInstance.uncomplete(REGULAR)).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Assignment is not completed',
+    })
+    expect(db.pointLog.create).not.toHaveBeenCalled()
   })
 
   it('409 when the assignment is not completed', async () => {

@@ -79,7 +79,7 @@ interface SharedUpdate {
 }
 interface SharedCondition {
   id?: number
-  status?: string
+  status?: string | { notIn: string[] }
   dueNotifiedAt?: null
   overdueNotifiedAt?: null
   OR?: Array<{ lastNudgedAt: null | { lt: Date } }>
@@ -90,7 +90,6 @@ interface Adapter {
   noun: 'Assignment' | 'Occurrence'
   find(db: Db, id: number): Promise<ChoreInstance | null>
   findMany(where: ChoreWhere): Promise<ChoreInstance[]>
-  update(db: Db, id: number, data: SharedUpdate): Promise<unknown>
   updateMany(db: Db, where: SharedCondition, data: SharedUpdate): Promise<{ count: number }>
 }
 
@@ -170,7 +169,6 @@ const adapters: Record<ChoreType, Adapter> = {
       (
         await prisma.choreAssignment.findMany({ where, include: ASSIGNMENT_INCLUDE, orderBy: { dueDate: 'asc' } })
       ).map(fromAssignment),
-    update: (db, id, data) => db.choreAssignment.update({ where: { id }, data }),
     updateMany: (db, where, data) => db.choreAssignment.updateMany({ where, data }),
   },
   RECURRING: {
@@ -183,7 +181,6 @@ const adapters: Record<ChoreType, Adapter> = {
       (
         await prisma.recurringOccurrence.findMany({ where, include: OCCURRENCE_INCLUDE, orderBy: { dueDate: 'asc' } })
       ).map(fromOccurrence),
-    update: (db, id, data) => db.recurringOccurrence.update({ where: { id }, data }),
     updateMany: (db, where, data) => db.recurringOccurrence.updateMany({ where, data }),
   },
 }
@@ -225,11 +222,14 @@ export async function complete(ref: ChoreRef, actor: { userId: number; role: str
   if (!template) throw new AppError('Recurring chore not found', 404)
 
   const completed = await withLedger(async (tx, ledger) => {
-    await adapters[ref.type].update(tx, ref.id, {
-      status: 'COMPLETED',
-      completedAt: new Date(),
-      pointsAwarded: template.points,
-    })
+    // Guarded write: of two concurrent completions, only one matches here,
+    // so the chore can't be paid out twice.
+    const { count } = await adapters[ref.type].updateMany(
+      tx,
+      { id: ref.id, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
+      { status: 'COMPLETED', completedAt: new Date(), pointsAwarded: template.points }
+    )
+    if (count === 0) throw new AppError(`${noun} is already completed`, 409)
     await ledger.record({ userId: instance.assignedToId, amount: template.points, type: 'EARNED', reason: template.title })
     return loadOrThrow(ref, tx)
   })
@@ -244,7 +244,12 @@ export async function uncomplete(ref: ChoreRef): Promise<ChoreInstance> {
   if (instance.status !== 'COMPLETED') throw new AppError(`${adapters[ref.type].noun} is not completed`, 409)
 
   return withLedger(async (tx, ledger) => {
-    await adapters[ref.type].update(tx, ref.id, { status: 'PENDING', completedAt: null, pointsAwarded: null })
+    const { count } = await adapters[ref.type].updateMany(
+      tx,
+      { id: ref.id, status: 'COMPLETED' },
+      { status: 'PENDING', completedAt: null, pointsAwarded: null }
+    )
+    if (count === 0) throw new AppError(`${adapters[ref.type].noun} is not completed`, 409)
     await ledger.record({
       userId: instance.assignedToId,
       amount: -(instance.pointsAwarded ?? 0),

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Complete, uncomplete, cancel and reschedule responses now return the same chore-instance shape as the assignment and overdue lists (`dueDate` as `YYYY-MM-DD`, plus `cancelledAt`/`penaltyPoints`/`overdueNotifiedAt`), for both chore types.
 
 ### Fixed
+- Two simultaneous "complete" requests for the same chore could both succeed and award its points twice (and two "uncomplete" requests could reverse them twice). Completion and uncompletion now use a status-guarded write inside the points transaction, so the second request gets a 409.
 - The due-today and overdue push sweeps sent a notification even when a concurrent sweep had already claimed it, so two overlapping page loads could double-notify. Only the sweep that wins the claim now sends.
 - `e2e/overdue.spec.ts` could click the dashboard's "Assign Chore" button while the Assignments page was still rendering, failing intermittently; it now waits for the page.
 

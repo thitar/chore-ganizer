@@ -12,6 +12,15 @@ Date-ordered log of bugs and their solutions.
 
 ---
 
+### 2026-12-04 - Concurrent completions double-awarded points
+
+- **Issue**: Two simultaneous complete requests for one chore (e.g. a double-tap, or child and parent at once) both returned 200 and wrote two `EARNED` entries. Flagged by the Hermes review on PR #293; existed on `main` too.
+- **Root Cause**: The status check read the row outside the transaction, and the write was an unguarded `update({ where: { id } })`.
+- **Solution**: `chore-instance.complete`/`uncomplete` write with `updateMany` guarded on status inside `withLedger`, and throw 409 when it matches 0 rows (same pattern as cancel).
+- **Prevention**: Any state transition that pays or reverses points must be a guarded write inside the ledger transaction. Real-DB race test in `assignments.test.ts`.
+
+---
+
 ### 2026-12-04 - Push sweeps ignored a lost dedup claim; e2e clicked the previous page during navigation
 
 - **Issue**: (1) `notifyDueSoon` and `notifyOverdue` stamped `dueNotifiedAt`/`overdueNotifiedAt` with a guarded `updateMany` before sending, but sent even when the claim matched 0 rows, so two overlapping sweeps could both notify. (2) `e2e/overdue.spec.ts` failed intermittently at "Save Assignment" or the due-date fill.

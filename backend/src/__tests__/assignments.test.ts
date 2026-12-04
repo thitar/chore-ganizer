@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { app } from '../app'
 import * as notificationService from '../services/notification.service'
+import { prisma } from '../config/prisma'
 
 const BASE = '/api/assignments'
 const USERS_BASE = '/api/users'
@@ -229,6 +230,25 @@ describe('POST /api/assignments/:id/complete', () => {
   it('returns 409 when already completed', async () => {
     const res = await request(app).post(`${BASE}/${aliceAssignmentId}/complete`).set('Cookie', childCookies)
     expect(res.status).toBe(409)
+  })
+
+  it('awards points once when two completions race', async () => {
+    const title = `Race Test ${Date.now()}`
+    const tpl = await request(app).post('/api/templates').set('Cookie', parentCookies)
+      .send({ title, points: 7, category: 'testing' })
+    const assign = await request(app).post(BASE).set('Cookie', parentCookies)
+      .send({ choreTemplateId: tpl.body.data.id, assignedToId: 3, dueDate: '2026-06-20' })
+    const id = assign.body.data.id
+    createdAssignmentIds.push(id)
+
+    const results = await Promise.all([
+      request(app).post(`${BASE}/${id}/complete`).set('Cookie', childCookies),
+      request(app).post(`${BASE}/${id}/complete`).set('Cookie', parentCookies),
+    ])
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+    const earned = await prisma.pointLog.count({ where: { userId: 3, type: 'EARNED', reason: title } })
+    expect(earned).toBe(1)
   })
 })
 
