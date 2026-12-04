@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { startOfWeekUTC } from './gamification.service'
+import { withLedger } from './points.ledger'
 
 export async function getMyPoints(userId: number) {
   const user = await prisma.user.findUnique({
@@ -56,23 +57,9 @@ export async function adjustPoints(userId: number, amount: number, reason: strin
   })
   if (!user) throw new AppError('User not found', 404)
 
-  return prisma.$transaction(async (tx) => {
-    const log = await tx.pointLog.create({
-      data: {
-        userId,
-        amount,
-        type: 'ADJUSTMENT',
-        reason: reason.trim(),
-      },
-    })
-    if (amount > 0) {
-      await tx.user.update({
-        where: { id: userId },
-        data: { lifetimePoints: { increment: amount } },
-      })
-    }
-    return log
-  })
+  return withLedger((_tx, ledger) =>
+    ledger.record({ userId, amount, type: 'ADJUSTMENT', reason: reason.trim() })
+  )
 }
 
 export async function getLeaderboard() {

@@ -2,6 +2,7 @@ import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { getOverdueConfig } from './notification.service'
 import { localTime } from './overdue.notification.service'
+import { withLedger } from './points.ledger'
 
 const ASSIGN_INCLUDE = {
   template: { select: { id: true, title: true, points: true, category: true } },
@@ -97,7 +98,7 @@ async function cancelAssignment(id: number, penalty: number) {
   if (!row) throw new AppError('Assignment not found', 404)
   if (row.status !== 'PENDING') throw new AppError('Only pending chores can be cancelled', 409)
 
-  return prisma.$transaction(async (tx) => {
+  return withLedger(async (tx, ledger) => {
     const { count } = await tx.choreAssignment.updateMany({
       where: { id, status: 'PENDING' },
       data: {
@@ -108,13 +109,11 @@ async function cancelAssignment(id: number, penalty: number) {
     })
     if (count === 0) throw new AppError('Only pending chores can be cancelled', 409)
     if (penalty > 0) {
-      await tx.pointLog.create({
-        data: {
-          userId: row.assignedToId,
-          amount: -penalty,
-          type: 'PENALTY',
-          reason: `Overdue: ${row.template.title}`,
-        },
+      await ledger.record({
+        userId: row.assignedToId,
+        amount: -penalty,
+        type: 'PENALTY',
+        reason: `Overdue: ${row.template.title}`,
       })
     }
     return tx.choreAssignment.findUnique({ where: { id }, include: ASSIGN_INCLUDE })
@@ -129,7 +128,7 @@ async function cancelOccurrence(id: number, penalty: number) {
   if (!row) throw new AppError('Occurrence not found', 404)
   if (row.status !== 'PENDING') throw new AppError('Only pending chores can be cancelled', 409)
 
-  return prisma.$transaction(async (tx) => {
+  return withLedger(async (tx, ledger) => {
     const { count } = await tx.recurringOccurrence.updateMany({
       where: { id, status: 'PENDING' },
       data: {
@@ -140,13 +139,11 @@ async function cancelOccurrence(id: number, penalty: number) {
     })
     if (count === 0) throw new AppError('Only pending chores can be cancelled', 409)
     if (penalty > 0) {
-      await tx.pointLog.create({
-        data: {
-          userId: row.assignedToId,
-          amount: -penalty,
-          type: 'PENALTY',
-          reason: `Overdue: ${row.chore?.template.title ?? 'Unknown'}`,
-        },
+      await ledger.record({
+        userId: row.assignedToId,
+        amount: -penalty,
+        type: 'PENALTY',
+        reason: `Overdue: ${row.chore?.template.title ?? 'Unknown'}`,
       })
     }
     return tx.recurringOccurrence.findUnique({ where: { id }, include: OCCURRENCE_INCLUDE })

@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
-import { awardBadges } from './gamification.service'
+import { withLedger } from './points.ledger'
 import { notifyParentsOfChoreCompletion } from './notification.service'
 
 function toUtcDate(d: Date): string {
@@ -136,25 +136,17 @@ export async function completeOccurrence(occurrenceId: number, userId: number, r
   const pointsAwarded = occurrence.chore.template.points
   const reason = occurrence.chore.template.title
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await withLedger(async (tx, ledger) => {
     await tx.recurringOccurrence.update({
       where: { id: occurrenceId },
       data: { status: 'COMPLETED', completedAt: new Date(), pointsAwarded },
     })
-    await tx.pointLog.create({
-      data: {
-        userId: occurrence.assignedToId,
-        amount: pointsAwarded,
-        type: 'EARNED',
-        reason,
-      },
+    await ledger.record({
+      userId: occurrence.assignedToId,
+      amount: pointsAwarded,
+      type: 'EARNED',
+      reason,
     })
-    if (pointsAwarded > 0) {
-      await tx.user.update({
-        where: { id: occurrence.assignedToId },
-        data: { lifetimePoints: { increment: pointsAwarded } },
-      })
-    }
     return tx.recurringOccurrence.findUnique({
       where: { id: occurrenceId },
       include: {
@@ -167,8 +159,6 @@ export async function completeOccurrence(occurrenceId: number, userId: number, r
       },
     })
   })
-  void awardBadges(occurrence.assignedToId)
-
   if (result?.chore) {
     void notifyParentsOfChoreCompletion({ id: result.id, template: result.chore.template, dueDate: result.dueDate })
   }

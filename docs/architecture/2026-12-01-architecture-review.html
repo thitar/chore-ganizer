@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chore-ganizer Architecture Review</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+<style>
+  body { background:#fafaf9; }
+  .seam { border-style: dashed !important; }
+  .deep { background: linear-gradient(135deg,#0f172a,#1e293b); color:#e2e8f0; }
+  .lbl { font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; }
+  .mermaid { display:flex; justify-content:center; }
+</style>
+</head>
+<body class="text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+
+<header class="space-y-4">
+  <p class="lbl text-slate-500">Architecture review · 2026-12-01 · commit 35e681e</p>
+  <h1 class="font-serif text-4xl">thitar/chore-ganizer</h1>
+  <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+    <span class="flex items-center gap-2"><span class="inline-block w-5 h-4 border-2 border-slate-500 rounded"></span>module</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-dashed border-slate-500"></span>seam</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-6 border-t-2 border-red-600"></span>leakage / duplication</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-5 h-4 deep rounded"></span>deep module</span>
+  </div>
+  <p class="text-sm text-slate-600 max-w-3xl">Hot spots from the last ~40 commits: arcade games, points, completion. No <code>CONTEXT.md</code> or <code>docs/adr/</code>; ADRs read from <code>docs/project_notes/decisions.md</code>. Overall: small codebase, deep pure modules in the right places (game engines, <code>sendNtfy</code>, nudge gate). The friction is a few missing modules, not a mess.</p>
+</header>
+
+<section id="candidates" class="space-y-10">
+
+<!-- 1 -->
+<article id="c1" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">1 · A Chore Instance module</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">backend/src/services/assignment.service.ts   recurring.service.ts
+backend/src/services/overdue.service.ts      overdue.notification.service.ts
+backend/src/services/nudge.service.ts        frontend/src/hooks/useAssignments.tsx</pre>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3">
+      <p class="lbl text-red-600 mb-2">Before: 13 REGULAR/RECURRING dispatch sites</p>
+      <pre class="mermaid">
+flowchart LR
+  A[assignment] --> CA[(ChoreAssignment)]
+  R[recurring] --> RO[(RecurringOccurrence)]
+  O[overdue] --> CA
+  O --> RO
+  ON[overdue.notification] --> CA
+  ON --> RO
+  N[nudge] --> CA
+  N --> RO
+  A -.copy.-> R
+  O -.copy.-> A
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class A,R,O,ON,N leak
+      </pre>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3">
+      <p class="lbl text-emerald-700 mb-2">After: one seam over both tables</p>
+      <pre class="mermaid">
+flowchart LR
+  A[assignment] --> CI
+  R[recurring] --> CI
+  O[overdue] --> CI
+  ON[overdue.notification] --> CI
+  N[nudge] --> CI
+  CI[[Chore Instance<br/>load · complete · cancel<br/>markNotified]] --> CA[(ChoreAssignment)]
+  CI --> RO[(RecurringOccurrence)]
+  classDef deep fill:#0f172a,color:#e2e8f0,stroke:#0f172a;
+  class CI deep
+      </pre>
+    </div>
+  </div>
+
+  <p><b>Problem:</b> two tables model one concept, and every module re-adapts both by hand: completion (~35 duplicated lines), cancel (~30), mark-notified, DTO mapping, and the nudge loader.</p>
+  <p><b>Solution:</b> one module owns a chore instance's lifecycle keyed by <code>{id, type}</code>; callers stop branching on <code>type</code>.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Locality: status transitions live in one place</li>
+    <li>Leverage: one interface, 5 calling modules</li>
+    <li>Asymmetries surface: uncomplete and reschedule are REGULAR-only today</li>
+    <li>Tests hit one interface, not 5 mocks</li>
+    <li>A future <code>PARTIALLY_COMPLETE</code> gets one home</li>
+  </ul>
+  <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">ADR-007: keep <code>PARTIALLY_COMPLETE</code> inert. This deepening doesn't implement it; it just gives it a single place to land later.</div>
+</article>
+
+<!-- 2 -->
+<article id="c2" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">2 · A Points ledger module that owns the lifetimePoints invariant</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">local-substitutable</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">backend/src/services/assignment.service.ts:168-181   recurring.service.ts:144-157
+backend/src/services/points.service.ts:60-73          gamification.service.ts (awardBadges)
+backend/prisma/seed.ts:116</pre>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4">
+      <p class="lbl text-red-600 mb-3">Before: invariant copied at 3 write sites</p>
+      <div class="space-y-2 text-xs">
+        <div class="border-2 border-red-300 rounded p-2"><b>assignment.complete</b><br/>PointLog.create · user.update(+lifetime) · awardBadges</div>
+        <div class="border-2 border-red-300 rounded p-2"><b>recurring.completeOccurrence</b><br/>PointLog.create · user.update(+lifetime) · awardBadges</div>
+        <div class="border-2 border-red-300 rounded p-2"><b>points.adjustPoints</b><br/>PointLog.create · user.update(+lifetime) · <span class="text-red-600 font-semibold">no awardBadges ✗</span></div>
+        <div class="border-2 border-dashed border-red-300 rounded p-2 text-slate-500"><b>seed.ts</b> · createMany · no increment (works only while synced-at is null)</div>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4">
+      <p class="lbl text-emerald-700 mb-3">After: one deep module behind one call</p>
+      <div class="space-y-2 text-xs">
+        <div class="flex gap-2">
+          <div class="flex-1 border-2 border-slate-300 rounded p-2 text-center">complete</div>
+          <div class="flex-1 border-2 border-slate-300 rounded p-2 text-center">occurrence</div>
+          <div class="flex-1 border-2 border-slate-300 rounded p-2 text-center">adjust</div>
+        </div>
+        <div class="text-center text-slate-400">↓ ↓ ↓</div>
+        <div class="deep rounded-lg p-4">
+          <p class="lbl text-slate-400">Points ledger</p>
+          <p class="text-sm mt-1">one interface: record an entry</p>
+          <div class="mt-3 grid grid-cols-3 gap-1 opacity-60 text-[10px]">
+            <span class="border border-slate-500 rounded px-1">PointLog</span>
+            <span class="border border-slate-500 rounded px-1">lifetimePoints</span>
+            <span class="border border-slate-500 rounded px-1">badges</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p><b>Problem:</b> ADR-006 says <i>"requires discipline: every positive PointLog write site must increment cache"</i>, and discipline has already slipped: a positive adjustment that crosses 100 points doesn't award the badge, so Flappy Bird stays locked until the next chore.</p>
+  <p><b>Solution:</b> one module records every point movement and owns the cache increment and badge evaluation; nobody else writes <code>PointLog</code>.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Locality: ADR-006 invariant enforced once</li>
+    <li>Fixes the adjustment-badge bug for free</li>
+    <li>Test: cache == sum of positive entries</li>
+    <li>Replaces 3 mock-mirroring unit tests</li>
+  </ul>
+  <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">Consistent with ADR-006: the lazy self-heal cache stays. This removes the "requires discipline" consequence the ADR accepted.</div>
+</article>
+
+<!-- 3 -->
+<article id="c3" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">3 · Query invalidation by domain event</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">frontend/src/hooks/useAssignments.tsx:28-56   useRecurringChores.tsx   useOverdue.tsx
+frontend/src/hooks/usePoints.tsx   frontend/src/pages/ProfilePage.tsx:108-186</pre>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4">
+      <p class="lbl text-red-600 mb-3">Before: 41 invalidate calls, no shared knowledge</p>
+      <table class="w-full text-[11px] border-collapse">
+        <thead><tr class="text-slate-500"><th class="text-left font-normal">mutation</th><th>assign</th><th>points</th><th>games</th><th>overdue</th><th>calendar</th></tr></thead>
+        <tbody class="text-center">
+          <tr><td class="text-left">complete</td><td>●</td><td>●</td><td>●</td><td>●</td><td class="text-red-600 font-bold">✗</td></tr>
+          <tr><td class="text-left">completeRecurring</td><td>●</td><td>●</td><td>●</td><td>●</td><td class="text-red-600 font-bold">✗</td></tr>
+          <tr><td class="text-left">uncomplete</td><td>●</td><td>●</td><td class="text-red-600 font-bold">✗</td><td class="text-red-600 font-bold">✗</td><td class="text-red-600 font-bold">✗</td></tr>
+          <tr><td class="text-left">reschedule</td><td>●</td><td></td><td></td><td>●</td><td class="text-red-600 font-bold">✗</td></tr>
+          <tr><td class="text-left">cancel</td><td>●</td><td>●</td><td></td><td>●</td><td>●</td></tr>
+        </tbody>
+      </table>
+      <p class="text-[11px] text-slate-500 mt-2">staleTime 5 min → calendar shows stale status after completing a chore.</p>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3">
+      <p class="lbl text-emerald-700 mb-2">After: one map from event to affected queries</p>
+      <pre class="mermaid">
+flowchart LR
+  H1[useAssignments] --> E
+  H2[useRecurringChores] --> E
+  H3[useOverdue] --> E
+  P[ProfilePage] --> E
+  E[[Chore events<br/>completed · reverted<br/>rescheduled · cancelled]] --> Q[(query cache)]
+  classDef deep fill:#0f172a,color:#e2e8f0,stroke:#0f172a;
+  class E deep
+      </pre>
+    </div>
+  </div>
+
+  <p><b>Problem:</b> "what does completing a chore affect?" is answered separately in each hook and page, inconsistently, and the calendar is missed everywhere except cancel.</p>
+  <p><b>Solution:</b> one frontend module maps each domain event to the queries it invalidates; hooks and pages announce the event instead of listing keys.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Fixes stale calendar after completion</li>
+    <li>Locality: one table to read and change</li>
+    <li>Test the map once, not per hook</li>
+  </ul>
+</article>
+
+<!-- 4 -->
+<article id="c4" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">4 · One game loop module for the five canvases</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">frontend/src/games/{Pong,Snake,Breakout,SpaceInvaders,FlappyBird}Canvas.tsx
+frontend/src/__tests__/*Canvas.test.tsx   (no SnakeCanvas test)</pre>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4">
+      <p class="lbl text-red-600 mb-3">Before: same loop × 5, harness × 4</p>
+      <div class="grid grid-cols-5 gap-1 text-[10px] text-center">
+        <template id="col"></template>
+        <div class="space-y-1"><div class="border border-slate-300 rounded p-1">Pong</div><div class="bg-red-100 rounded p-1">rAF loop</div><div class="bg-red-100 rounded p-1">game-over latch</div><div class="bg-red-100 rounded p-1">pointer scale</div><div class="bg-red-50 rounded p-1">restart UI</div><div class="bg-slate-100 rounded p-1 h-8">draw</div></div>
+        <div class="space-y-1"><div class="border border-slate-300 rounded p-1">Snake</div><div class="bg-red-100 rounded p-1">rAF loop</div><div class="bg-red-100 rounded p-1">game-over latch</div><div class="bg-amber-100 rounded p-1">swipe</div><div class="bg-red-50 rounded p-1">restart UI</div><div class="bg-slate-100 rounded p-1 h-8">draw</div></div>
+        <div class="space-y-1"><div class="border border-slate-300 rounded p-1">Breakout</div><div class="bg-red-100 rounded p-1">rAF loop</div><div class="bg-red-100 rounded p-1">game-over latch</div><div class="bg-red-100 rounded p-1">pointer scale</div><div class="bg-red-50 rounded p-1">restart UI</div><div class="bg-slate-100 rounded p-1 h-10">draw</div></div>
+        <div class="space-y-1"><div class="border border-slate-300 rounded p-1">Invaders</div><div class="bg-red-100 rounded p-1">rAF loop</div><div class="bg-red-100 rounded p-1">game-over latch</div><div class="bg-red-100 rounded p-1">pointer scale</div><div class="bg-red-50 rounded p-1">restart UI</div><div class="bg-slate-100 rounded p-1 h-12">draw</div></div>
+        <div class="space-y-1"><div class="border border-slate-300 rounded p-1">Flappy</div><div class="bg-red-100 rounded p-1">rAF loop</div><div class="bg-red-100 rounded p-1">game-over latch</div><div class="bg-amber-100 rounded p-1">tap ×2</div><div class="bg-red-50 rounded p-1">restart UI</div><div class="bg-slate-100 rounded p-1 h-12">draw</div></div>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4">
+      <p class="lbl text-emerald-700 mb-3">After: shared loop, per-game draw only</p>
+      <div class="deep rounded-lg p-3 text-xs">
+        <p class="lbl text-slate-400">Game loop</p>
+        <p class="opacity-70 mt-1">rAF · dt clamp · game-over once · restart · pointer→game coords</p>
+      </div>
+      <div class="grid grid-cols-5 gap-1 text-[10px] text-center mt-2">
+        <div class="bg-slate-100 rounded p-1 h-8">Pong draw</div>
+        <div class="bg-slate-100 rounded p-1 h-8">Snake draw</div>
+        <div class="bg-slate-100 rounded p-1 h-10">Breakout draw</div>
+        <div class="bg-slate-100 rounded p-1 h-12">Invaders draw</div>
+        <div class="bg-slate-100 rounded p-1 h-12">Flappy draw</div>
+      </div>
+    </div>
+  </div>
+
+  <p><b>Problem:</b> ~200 lines of loop wiring are copied five times, and the shared contract ("game-over reported once", "cancel on unmount") is re-tested four times, while the canvas with the hairiest input (Snake) has no test at all.</p>
+  <p><b>Solution:</b> one module owns the frame loop, game-over latch, restart and input coordinates; each canvas keeps only its drawing and per-game effects.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Loop contract tested once</li>
+    <li>A 6th game is draw code only</li>
+    <li>Locality for wiring bugs (two found so far)</li>
+  </ul>
+  <p class="text-xs text-slate-500">Why not Strong: the games are done ("5th and final"), so future changes here are likely rare. Pays off only if games keep changing.</p>
+</article>
+
+<!-- 5 -->
+<article id="c5" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">5 · Game catalogue as one source across the seam</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">cross-tier</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">frontend/src/games/registry.ts   backend/src/services/games.service.ts (GAME_DEFS)
+backend/src/services/gamification.service.ts (BADGE_CATALOG)   GamesPage.test.tsx</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3">
+      <p class="lbl text-red-600 mb-2">Before: parity is a comment</p>
+      <pre class="mermaid">
+flowchart LR
+  FR[registry.ts<br/>id · unlockLabel] -.comment only.- BD[GAME_DEFS<br/>id · badge]
+  BD --> BC[BADGE_CATALOG<br/>badge name]
+  FR -.dup label.- BC
+  T[GamesPage.test<br/>hard-coded 5 ids] -.- FR
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class FR,BD,T leak
+      </pre>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3">
+      <p class="lbl text-emerald-700 mb-2">After: backend is the catalogue; frontend maps id → canvas</p>
+      <pre class="mermaid">
+flowchart LR
+  BD[[Game catalogue<br/>id · unlock badge · label]] --> API[/games status/]
+  API --> FR[registry.ts<br/>id → canvas]
+  T[parity test] --> FR
+  T --> BD
+  classDef deep fill:#0f172a,color:#e2e8f0,stroke:#0f172a;
+  class BD deep
+      </pre>
+    </div>
+  </div>
+  <p><b>Problem:</b> a frontend entry with no backend def renders as locked forever. Unlock labels duplicate badge names, and game ids are unvalidated strings. Pong-era aliases linger in 3 places.</p>
+  <p><b>Solution:</b> the backend owns the catalogue and sends unlock labels; the frontend registry only maps id to canvas, and a parity test guards the seam.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Cheapest version: one parity test</li>
+    <li>Delete Pong aliases and dead fallbacks</li>
+  </ul>
+</article>
+
+<!-- 6 -->
+<article id="c6" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">6 · Deepen the notification interface</h2>
+    <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700">Speculative</span>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">ports &amp; adapters</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">backend/src/services/notification.service.ts   notification.formatters.ts
+backend/src/services/overdue.notification.service.ts (localTime)   assignment.service.ts:129, 272-293</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4 space-y-1">
+      <p class="lbl text-red-600 mb-2">Before: cross-section of one send</p>
+      <div class="h-9 border-l-4 border-red-300 bg-red-50 px-2 flex items-center text-xs">caller destructures formatter result (×7)</div>
+      <div class="h-9 border-l-4 border-red-300 bg-red-50 px-2 flex items-center text-xs">pass-through wrapper (notifyChoreCompleted · dead notifyChoreDueSoon)</div>
+      <div class="h-9 border-l-4 border-red-300 bg-red-50 px-2 flex items-center text-xs">sendNtfy(topic, title, body, {priority, tags, click})</div>
+      <div class="h-9 border-l-4 border-slate-300 bg-slate-50 px-2 flex items-center text-xs">due-soon fires from a read path (getAll)</div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4 space-y-1">
+      <p class="lbl text-emerald-700 mb-2">After</p>
+      <div class="h-9 border-l-4 border-slate-300 bg-slate-50 px-2 flex items-center text-xs">caller: sendNtfy(topic, formatter(...))</div>
+      <div class="h-20 deep rounded px-3 flex items-center text-xs">sendNtfy: URL · click link · headers · timeout · errors</div>
+      <div class="h-9 border-l-4 border-slate-300 bg-slate-50 px-2 flex items-center text-xs">timezone helpers move out of the overdue notification module</div>
+    </div>
+  </div>
+  <p><b>Problem:</b> <code>sendNtfy</code> is deep, but the modules around it are pass-through, and domain time helpers live inside a notification module.</p>
+  <p><b>Solution:</b> callers hand the formatter's message straight to <code>sendNtfy</code>; delete the pass-through wrappers; move time helpers to their own module.</p>
+  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-700">
+    <li>Delete 2 shallow wrappers</li>
+    <li>Interface shrinks at 7 call sites</li>
+  </ul>
+  <div class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">Touches ADR-001 / ADR-004 territory (<code>sendNtfy</code> return value, <code>isNtfyConfigured</code> re-export). It doesn't contradict them, but leave those choices as they are.</div>
+</article>
+
+</section>
+
+<section id="top-recommendation" class="rounded-xl deep p-8 space-y-3">
+  <p class="lbl text-slate-400">Top recommendation</p>
+  <h2 class="font-serif text-3xl"><a href="#c2" class="underline decoration-slate-500">2 · Points ledger module</a></h2>
+  <p class="text-slate-300 max-w-3xl">It is small, already has a live bug (an adjustment that crosses 100 points doesn't award the badge), and enforces the one invariant an ADR admits is held together by discipline. It is also the inner piece of <a href="#c1" class="underline">candidate 1</a>: once point awards live in one module, the Chore Instance completion collapses naturally. Do <a href="#c3" class="underline">candidate 3</a> alongside it, because it fixes a user-visible stale calendar.</p>
+</section>
+
+</main>
+</body>
+</html>

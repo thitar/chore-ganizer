@@ -5,6 +5,14 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.15.1] - 2026-12-01
+
+### Fixed
+- A positive parent point adjustment that crosses 100/500 lifetime points now awards the points badge (and its game unlock) immediately, instead of waiting for the child's next chore completion (#284).
+
+### Changed
+- New Points ledger module (`backend/src/services/points.ledger.ts`): the only writer of `PointLog`. It owns the ADR-006 `lifetimePoints` increment and post-commit badge evaluation, replacing hand-copied logic in the assignment, recurring, points and overdue services.
+
 ## [3.15.0] - 2026-09-20
 
 ### Changed

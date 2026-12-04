@@ -230,3 +230,90 @@ describe('GET /api/points/stats', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR')
   })
 })
+
+describe('Points ledger invariants (ADR-006)', () => {
+  let tempChildId: number | null = null
+  let templateId: number | null = null
+  let assignmentId: number | null = null
+
+  beforeAll(async () => {
+    const parent = await prisma.user.findUnique({ where: { email: 'dad@home.local' } })
+    if (!parent) throw new Error('dad not seeded')
+    // Start already synced so every assertion exercises the write-path
+    // increments, not the one-time self-heal backfill.
+    const child = await prisma.user.create({
+      data: {
+        email: `ledger-${Date.now()}@home.local`,
+        name: 'Ledger Test',
+        password: 'unused',
+        role: 'CHILD',
+        lifetimePoints: 0,
+        lifetimePointsSyncedAt: new Date(),
+      },
+    })
+    tempChildId = child.id
+    const template = await prisma.choreTemplate.create({
+      data: { title: 'Ledger chore', points: 12, createdById: parent.id },
+    })
+    templateId = template.id
+    const assignment = await prisma.choreAssignment.create({
+      data: { choreTemplateId: template.id, assignedToId: child.id, dueDate: new Date() },
+    })
+    assignmentId = assignment.id
+  })
+
+  afterAll(async () => {
+    // Let fire-and-forget post-commit badge evaluation settle before deleting
+    // the user it reads and writes.
+    await new Promise((r) => setTimeout(r, 200))
+    if (assignmentId) await prisma.choreAssignment.delete({ where: { id: assignmentId } })
+    if (templateId) await prisma.choreTemplate.delete({ where: { id: templateId } })
+    if (!tempChildId) return
+    await prisma.pointLog.deleteMany({ where: { userId: tempChildId } })
+    await prisma.user.delete({ where: { id: tempChildId } })
+  })
+
+  async function waitForBadge(userId: number, badgeId: string): Promise<boolean> {
+    for (let i = 0; i < 40; i++) {
+      const badge = await prisma.userBadge.findUnique({ where: { userId_badgeId: { userId, badgeId } } })
+      if (badge) return true
+      await new Promise((r) => setTimeout(r, 25))
+    }
+    return false
+  }
+
+  it('a positive adjustment crossing 100 lifetime points awards the hundred-points badge', async () => {
+    if (!tempChildId) throw new Error('temp child not created')
+    const res = await request(app)
+      .post(`${BASE}/adjust`)
+      .set('Cookie', parentCookies)
+      .send({ userId: tempChildId, amount: 150, reason: 'Bonus' })
+    expect(res.status).toBe(201)
+    expect(await waitForBadge(tempChildId, 'hundred-points')).toBe(true)
+  })
+
+  it('keeps the lifetimePoints cache equal to the sum of positive PointLog entries', async () => {
+    if (!tempChildId || !assignmentId) throw new Error('fixtures not created')
+    for (const amount of [20, -30, 7]) {
+      const res = await request(app)
+        .post(`${BASE}/adjust`)
+        .set('Cookie', parentCookies)
+        .send({ userId: tempChildId, amount, reason: 'Invariant check' })
+      expect(res.status).toBe(201)
+    }
+    const complete = await request(app)
+      .post(`/api/assignments/${assignmentId}/complete`)
+      .set('Cookie', parentCookies)
+    expect(complete.status).toBe(200)
+    const uncomplete = await request(app)
+      .post(`/api/assignments/${assignmentId}/uncomplete`)
+      .set('Cookie', parentCookies)
+    expect(uncomplete.status).toBe(200)
+
+    const [user, positive] = await Promise.all([
+      prisma.user.findUnique({ where: { id: tempChildId }, select: { lifetimePoints: true } }),
+      prisma.pointLog.aggregate({ where: { userId: tempChildId, amount: { gt: 0 } }, _sum: { amount: true } }),
+    ])
+    expect(user?.lifetimePoints).toBe(positive._sum.amount)
+  })
+})
