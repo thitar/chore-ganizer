@@ -20,10 +20,10 @@ function createWrapper(queryClient: QueryClient) {
 }
 
 function gamesRecord(pong: GameStatus, snake: GameStatus) {
-  return { PONG: pong, SNAKE: snake, pong, snake }
+  return { PONG: pong, SNAKE: snake }
 }
 
-const LOCKED: GameStatus = { unlocked: false, personalBest: null, leaderboard: null }
+const LOCKED: GameStatus = { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }
 
 describe('useGames', () => {
   it('refetches eligibility when mounted again despite the app default stale time', async () => {
@@ -43,8 +43,8 @@ describe('useGames', () => {
   })
 
   it('returns a per-game record keyed by gameId', async () => {
-    const pongEntry: GameStatus = { unlocked: true, personalBest: 12, leaderboard: [] }
-    const snakeEntry: GameStatus = { unlocked: false, personalBest: null, leaderboard: null }
+    const pongEntry: GameStatus = { unlocked: true, unlockLabel: '10 Chores', personalBest: 12, leaderboard: [] }
+    const snakeEntry: GameStatus = { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }
     vi.mocked(getGames).mockResolvedValue(gamesRecord(pongEntry, snakeEntry))
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = createWrapper(queryClient)
@@ -62,7 +62,7 @@ describe('useGames', () => {
 describe('useSubmitScore', () => {
   it('submits a score for the given gameId and invalidates games', async () => {
     vi.mocked(submitScore).mockResolvedValue({ personalBest: 10, isNewBest: true })
-    vi.mocked(getGames).mockResolvedValue(gamesRecord({ unlocked: true, personalBest: null, leaderboard: null }, { unlocked: true, personalBest: null, leaderboard: null }))
+    vi.mocked(getGames).mockResolvedValue(gamesRecord({ unlocked: true, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }, { unlocked: true, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }))
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const spy = vi.spyOn(queryClient, 'invalidateQueries')
     const wrapper = createWrapper(queryClient)

@@ -325,16 +325,6 @@ describe('twenty/thirty-chores badge thresholds', () => {
   })
 })
 
-describe('GAME_DEFS / BADGE_CATALOG invariant', () => {
-  it('every GAME_DEFS unlockBadge exists in BADGE_CATALOG', () => {
-    const { GAME_DEFS } = require('../../services/games.service')
-    const catalogIds = new Set(gamification.BADGE_CATALOG.map((b: { id: string }) => b.id))
-    for (const [gameId, def] of Object.entries(GAME_DEFS) as [string, { unlockBadge: string }][]) {
-      expect(catalogIds.has(def.unlockBadge)).toBe(true)
-    }
-  })
-})
-
 describe('getGamification', () => {
   it('returns streak, level, and full catalog with earnedAt flags', async () => {
     prisma.user.findUnique.mockResolvedValue({

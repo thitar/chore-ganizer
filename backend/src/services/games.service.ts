@@ -1,30 +1,23 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
-
-export interface GameDef {
-  unlockBadge: string
-}
+import { GAME_DEFS, isGameId, listGameIds } from './games.catalog'
+import { BADGE_CATALOG } from './gamification.service'
 
 export interface GameStatus {
   unlocked: boolean
+  /** Name of the badge that unlocks this game, from BADGE_CATALOG. */
+  unlockLabel: string
   personalBest: number | null
   leaderboard: { user: { id: number; name: string; color: string }; score: number }[] | null
 }
 
-export const GAME_DEFS: Record<string, GameDef> = {
-  PONG: { unlockBadge: 'ten-chores' },
-  SNAKE: { unlockBadge: 'twenty-chores' },
-  BREAKOUT: { unlockBadge: 'thirty-chores' },
-  SPACE_INVADERS: { unlockBadge: 'fifty-chores' },
-  FLAPPY_BIRD: { unlockBadge: 'hundred-points' },
-}
-
-export function listGameIds(): string[] {
-  return Object.keys(GAME_DEFS)
+function unlockLabel(gameId: string): string {
+  const badgeId = GAME_DEFS[gameId].unlockBadge
+  return BADGE_CATALOG.find(b => b.id === badgeId)?.name ?? badgeId
 }
 
 async function canPlay(gameId: string, userId: number, role: string): Promise<boolean> {
-  if (!Object.prototype.hasOwnProperty.call(GAME_DEFS, gameId)) return false
+  if (!isGameId(gameId)) return false
   if (role === 'PARENT') return true
 
   const def = GAME_DEFS[gameId]
@@ -42,9 +35,10 @@ export async function getGames(userId: number, role: string): Promise<Record<str
     gameIds.map(async (gameId): Promise<[string, GameStatus]> => {
       const def = GAME_DEFS[gameId]
       const unlocked = await canPlay(gameId, userId, role)
+      const label = unlockLabel(gameId)
 
       if (!unlocked) {
-        return [gameId, { unlocked: false, personalBest: null, leaderboard: null }]
+        return [gameId, { unlocked: false, unlockLabel: label, personalBest: null, leaderboard: null }]
       }
 
       const personalBest = await prisma.gameHighScore.findUnique({
@@ -52,7 +46,7 @@ export async function getGames(userId: number, role: string): Promise<Record<str
       })
 
       if (role === 'PARENT') {
-        return [gameId, { unlocked: true, personalBest: personalBest?.score ?? null, leaderboard: null }]
+        return [gameId, { unlocked: true, unlockLabel: label, personalBest: personalBest?.score ?? null, leaderboard: null }]
       }
 
       const scores = await prisma.gameHighScore.findMany({
@@ -68,6 +62,7 @@ export async function getGames(userId: number, role: string): Promise<Record<str
         gameId,
         {
           unlocked: true,
+          unlockLabel: label,
           personalBest: personalBest?.score ?? null,
           leaderboard: scores.map(({ user, score }) => ({ user, score })),
         },
@@ -75,23 +70,11 @@ export async function getGames(userId: number, role: string): Promise<Record<str
     }),
   )
 
-  const result: Record<string, GameStatus> = Object.fromEntries(entries)
-
-  // Backward-compat: shipped clients may still read lowercase aliases (`pong`/`snake`).
-  // Keep until next major version or after verifying no shipped client reads lowercase —
-  // do not remove on a single-ticket basis.
-  for (const gameId of listGameIds()) {
-    const lower = gameId.toLowerCase()
-    if (result[gameId] && !Object.prototype.hasOwnProperty.call(result, lower)) {
-      result[lower] = result[gameId]
-    }
-  }
-
-  return result
+  return Object.fromEntries(entries)
 }
 
 export async function recordScore(gameId: string, userId: number, role: string, score: number) {
-  if (!Object.prototype.hasOwnProperty.call(GAME_DEFS, gameId)) {
+  if (!isGameId(gameId)) {
     throw new AppError(`Unknown game: ${gameId}`, 404)
   }
   const def = GAME_DEFS[gameId]

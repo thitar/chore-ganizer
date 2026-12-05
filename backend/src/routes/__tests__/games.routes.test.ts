@@ -95,14 +95,11 @@ describe('games.routes', () => {
     expect(gamesService.recordScore).toHaveBeenCalledWith('SNAKE', 7, 'CHILD', 7)
   })
 
-  it('records a legacy PONG score with 201', async () => {
-    const result = { personalBest: 7, isNewBest: true }
-    gamesService.recordScore.mockResolvedValue(result)
+  it('no longer has a legacy /pong/scores route (lowercase id is not a game)', async () => {
     const res = await authenticatedRequest('post', '/api/games/pong/scores').send({ score: 7 })
 
-    expect(res.status).toBe(201)
-    expect(res.body).toEqual({ success: true, data: result, error: null })
-    expect(gamesService.recordScore).toHaveBeenCalledWith('PONG', 7, 'CHILD', 7)
+    expect(res.status).toBe(400)
+    expect(gamesService.recordScore).not.toHaveBeenCalled()
   })
 
   it('forwards service 403 errors', async () => {
@@ -117,28 +114,20 @@ describe('games.routes', () => {
     })
   })
 
-  it('forwards service 404 errors for an unknown game', async () => {
-    gamesService.recordScore.mockRejectedValue(new AppError('Unknown game: BOGUS', 404))
+  it('rejects an unknown game id with 400 before reaching the service', async () => {
     const res = await authenticatedRequest('post', '/api/games/BOGUS/scores').send({ score: 10 })
 
-    expect(res.status).toBe(404)
-    expect(res.body).toEqual({
-      success: false,
-      data: null,
-      error: { message: 'Unknown game: BOGUS' },
-    })
+    expect(res.status).toBe(400)
+    expect(res.body.success).toBe(false)
+    expect(res.body.error.code).toBe('VALIDATION_ERROR')
+    expect(gamesService.recordScore).not.toHaveBeenCalled()
   })
 
   it('rejects inherited Object.prototype properties as unknown games', async () => {
-    for (const maliciousId of ['toString', 'constructor']) {
-      gamesService.recordScore.mockRejectedValue(new AppError(`Unknown game: ${maliciousId}`, 404))
+    for (const maliciousId of ['toString', 'constructor', '__proto__']) {
       const res = await authenticatedRequest('post', `/api/games/${maliciousId}/scores`).send({ score: 10 })
-      expect(res.status).toBe(404)
-      expect(res.body).toEqual({
-        success: false,
-        data: null,
-        error: { message: `Unknown game: ${maliciousId}` },
-      })
+      expect(res.status).toBe(400)
     }
+    expect(gamesService.recordScore).not.toHaveBeenCalled()
   })
 })

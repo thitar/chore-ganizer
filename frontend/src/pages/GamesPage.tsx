@@ -69,7 +69,7 @@ function GameCard({ entry, status }: { entry: GameRegistryEntry; status: GameSta
     return (
       <Card className="p-8 text-center" data-testid={`game-card-${entry.id}`}>
         <h3 className="mb-2 font-display text-xl font-bold text-zinc-100">{entry.title} is locked</h3>
-        <p className="text-zinc-400">Earn the {entry.unlockLabel} badge to unlock {entry.title}.</p>
+        <p className="text-zinc-400">Earn the {status.unlockLabel} badge to unlock {entry.title}.</p>
       </Card>
     )
   }
@@ -177,10 +177,10 @@ export function GamesPage() {
         <PageHeader title="Games" />
 
         {GAME_REGISTRY.map(entry => {
-          const status: GameStatus =
-            data[entry.id] ??
-            data[entry.id.toLowerCase()] ?? { unlocked: false, personalBest: null, leaderboard: null }
-          return <GameCard key={entry.id} entry={entry} status={status} />
+          // The backend catalogue and this registry are kept in step by a parity
+          // test; skip rather than guess if a game is ever missing from the API.
+          const status = data[entry.id]
+          return status ? <GameCard key={entry.id} entry={entry} status={status} /> : null
         })}
       </div>
     </AppShell>
