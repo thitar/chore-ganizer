@@ -12,9 +12,16 @@ repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
 HERMES=hermes-homelab-thitar
 
 checks() {
-  local rows
+  local rows rc=0 err
+  err=$(mktemp)
   rows=$(gh pr checks "$pr" --json name,state,link \
-    -q '.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | [.name, .state, .link] | @tsv' 2>/dev/null || true)
+    -q '.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | [.name, .state, .link] | @tsv' 2>"$err") || rc=$?
+  # gh exits non-zero both for lookup errors and for failing/pending checks; only
+  # empty output plus a non-zero exit is an error (stderr minus gh's hint block).
+  if [ -z "$rows" ] && [ "$rc" -ne 0 ]; then
+    echo "checks: lookup FAILED (gh exit $rc): $(grep -v '^hint:\|^ ' "$err" | head -3)"; rm -f "$err"; return 1
+  fi
+  rm -f "$err"
   if [ -z "$rows" ]; then echo "checks: all passed"; return; fi
   printf '%s\n' "$rows" | while IFS=$'\t' read -r name state link; do
     echo "check $name: $state"
@@ -48,7 +55,7 @@ wait_review() {
     fi
     sleep 20
   done
-  echo "head ${sha:0:7} (hermes reviewed it: $reviewed)"; checks; findings
+  echo "head ${sha:0:7} (hermes reviewed it: $reviewed)"; checks || true; findings
 }
 
 case "$cmd" in
