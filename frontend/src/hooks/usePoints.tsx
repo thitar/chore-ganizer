@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as pointsApi from '../api/points.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useMyPoints() {
   return useQuery({
@@ -21,9 +22,7 @@ export function useAdjustPoints() {
   return useMutation({
     mutationFn: ({ userId, amount, reason }: { userId: number; amount: number; reason: string }) =>
       pointsApi.adjustPoints(userId, amount, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['points'] })
-    },
+    onSuccess: () => announce(queryClient, 'pointsAdjusted'),
   })
 }
 

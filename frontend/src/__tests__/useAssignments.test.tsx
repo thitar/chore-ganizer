@@ -9,7 +9,7 @@ vi.mock('../api/assignments.api', () => ({
   create: vi.fn(),
   update: vi.fn(),
   complete: vi.fn().mockResolvedValue({}),
-  uncomplete: vi.fn(),
+  uncomplete: vi.fn().mockResolvedValue({}),
   delete_: vi.fn(),
 }))
 
@@ -47,6 +47,34 @@ describe('useAssignments', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     await result.current.completeAssignment(42, 'RECURRING')
 
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['games'] })
+  })
+
+  it('refreshes the calendar after completing a chore (#286)', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useAssignments(), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    await result.current.completeAssignment(42)
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['calendar'] })
+  })
+
+  it('refreshes calendar, overdue and games after uncompleting a chore (#286)', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useAssignments(), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    await result.current.uncompleteAssignment(42)
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['calendar'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['overdue'] })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['games'] })
   })
 })

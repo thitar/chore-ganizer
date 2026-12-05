@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Query invalidation by domain event (v3.16.1, closes #286)
+- `frontend/src/lib/queryInvalidation.ts` maps each domain event to the queries it invalidates; all hooks + `ProfilePage` announce events. Fixes the stale calendar after completing a chore (only overdue-cancel invalidated `['calendar']`).
+
+---
+
 ### 2026-12-04 — Chore Instance module (v3.16.0, closes #285)
 - `backend/src/services/chore-instance.ts` owns both chore tables behind `{id, type}`; five services stopped branching on REGULAR/RECURRING. Also fixed double-sends in the due/overdue push sweeps and a navigation race in `e2e/overdue.spec.ts`.
 

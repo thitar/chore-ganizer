@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as gamesApi from '../api/games.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useGames() {
   return useQuery({
@@ -13,6 +14,6 @@ export function useSubmitScore() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ gameId, score }: { gameId: string; score: number }) => gamesApi.submitScore(gameId, score),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['games'] }),
+    onSuccess: () => announce(queryClient, 'gameScoreSubmitted'),
   })
 }

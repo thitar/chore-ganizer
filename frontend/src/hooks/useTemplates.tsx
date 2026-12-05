@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as templatesApi from '../api/templates.api'
 import type { Template } from '../api/templates.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useTemplates() {
   const queryClient = useQueryClient()
@@ -16,18 +17,18 @@ export function useTemplates() {
 
   const createMutation = useMutation({
     mutationFn: templatesApi.create,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['templates'] }),
+    onSuccess: () => announce(queryClient, 'templateChanged'),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<Template> }) =>
       templatesApi.update(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['templates'] }),
+    onSuccess: () => announce(queryClient, 'templateChanged'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: templatesApi.delete_,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['templates'] }),
+    onSuccess: () => announce(queryClient, 'templateChanged'),
   })
 
   return {

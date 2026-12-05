@@ -2,6 +2,7 @@ import { createContext, useContext, ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../api/auth.api'
 import type { User } from '../api/auth.api'
+import { announce } from '../lib/queryInvalidation'
 
 interface AuthContextType {
   user: User | null
@@ -25,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginMutation = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) =>
       authApi.login(email, password),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['auth'] }),
+    onSuccess: () => announce(queryClient, 'loggedIn'),
   })
 
   const logoutMutation = useMutation({

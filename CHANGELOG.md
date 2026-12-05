@@ -5,6 +5,14 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.1] - 2026-12-05
+
+### Fixed
+- The calendar showed stale chore status after completing, uncompleting, creating, editing, deleting or rescheduling a chore, or creating/deleting a recurring chore: only overdue-cancel refreshed it (#286). Uncompleting a chore now also refreshes the overdue list and game unlocks; editing a template or changing your colour refreshes every chore view that shows them.
+
+### Changed
+- New `frontend/src/lib/queryInvalidation.ts` maps each domain event (`choreCompleted`, `choreReverted`, `choreRescheduled`, …) to the React Query keys it makes stale. Hooks and pages call `announce(queryClient, event)` instead of listing keys by hand.
+
 ## [3.16.0] - 2026-12-04
 
 ### Changed
