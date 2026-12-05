@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Retro guardrails after #304
+- `check:conventions` gains two rules: timezone math only in `services/local-time.ts` (the DST bug Hermes caught), and backticked code names in ARCHITECTURE/decisions/key_facts must still exist (stale wrapper names in ADR-001/key_facts). Other findings added to #301.
+
+---
+
 ### 2026-12-05 — Deepen the ntfy interface + DST-correct overdue cutoff (v3.16.4)
 - `sendNtfy(topic, message)` takes the formatter's `NtfyMessage` (formatters renamed `*Body` → `*Message`); pass-through wrappers `notifyChoreAssigned`/`notifyChoreDueSoon`/`notifyChoreCompleted` deleted; timezone helpers moved to `services/local-time.ts`. `startOfLocalDay` now uses the offset at local midnight (was an hour off on DST days). Due-soon off `getAll` deferred to #305. Issue #289, PR https://github.com/thitar/chore-ganizer/pull/304
 
