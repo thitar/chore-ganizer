@@ -121,7 +121,6 @@ function GameCard({ entry, status }: { entry: GameRegistryEntry; status: GameSta
                       {scoreResult.isNewBest ? 'New best score!' : `Best score: ${scoreResult.personalBest}`}
                     </p>
                   )}
-                  <Button className="mt-4" variant="secondary" onClick={launchGame}>Restart</Button>
                 </div>
               )}
             </div>

@@ -411,6 +411,19 @@ describe('GamesPage', () => {
     expect(screen.getByText('New best score!')).toBeInTheDocument()
   })
 
+  it('offers a single Restart after game-over (the canvas owns it)', async () => {
+    const user = userEvent.setup()
+    mockSubmit(vi.fn().mockResolvedValue({ personalBest: 21, isNewBest: true }))
+    mockGames(gamesRecord({ unlocked: true, personalBest: null, leaderboard: null }, LOCKED))
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Launch Pong' }))
+    act(() => pongCanvasMock.onGameOver?.(21))
+
+    expect(await screen.findByText('Pong score: 21')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /restart/i })).toHaveLength(1)
+  })
+
   it('keeps a failed score and retries submission without replaying', async () => {
     const user = userEvent.setup()
     const mutateAsync = vi.fn()

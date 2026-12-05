@@ -5,6 +5,14 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.3] - 2026-12-05
+
+### Fixed
+- After a game ended, the Games page showed two Restart buttons (the game's own "Restart <game>" and a second "Restart" in the score panel). Only the game's button remains (#287).
+
+### Changed
+- The five game canvases share one game loop (`useGameLoop`) and one canvas + Restart frame (`GameCanvas`) instead of five copies; canvas tests share one harness, and Snake now has a canvas test (#287).
+
 ## [3.16.2] - 2026-12-05
 
 ### Changed
