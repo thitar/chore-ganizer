@@ -11,7 +11,12 @@ const REGISTRY_PATH = join(__dirname, '../../../../frontend/src/games/registry.t
 
 function frontendRegistryIds(): string[] {
   const source = readFileSync(REGISTRY_PATH, 'utf8')
-  return [...source.matchAll(/^\s*id:\s*'([A-Z0-9_]+)',?\s*$/gm)].map(m => m[1])
+  const ids = [...source.matchAll(/^\s*id:\s*'([A-Z0-9_]+)',?\s*$/gm)].map(m => m[1])
+  // Every entry has exactly one Canvas, so a registry reformat that the id
+  // regex no longer matches fails here instead of quietly dropping games.
+  const entries = source.match(/^\s*Canvas:\s*\w+,\s*$/gm)?.length ?? 0
+  expect({ idsFound: ids.length }).toEqual({ idsFound: entries })
+  return ids
 }
 
 describe('game catalogue', () => {

@@ -35,10 +35,10 @@ export async function getGames(userId: number, role: string): Promise<Record<str
     gameIds.map(async (gameId): Promise<[string, GameStatus]> => {
       const def = GAME_DEFS[gameId]
       const unlocked = await canPlay(gameId, userId, role)
-      const label = unlockLabel(gameId)
+      const base = { unlockLabel: unlockLabel(gameId) }
 
       if (!unlocked) {
-        return [gameId, { unlocked: false, unlockLabel: label, personalBest: null, leaderboard: null }]
+        return [gameId, { ...base, unlocked: false, personalBest: null, leaderboard: null }]
       }
 
       const personalBest = await prisma.gameHighScore.findUnique({
@@ -46,7 +46,7 @@ export async function getGames(userId: number, role: string): Promise<Record<str
       })
 
       if (role === 'PARENT') {
-        return [gameId, { unlocked: true, unlockLabel: label, personalBest: personalBest?.score ?? null, leaderboard: null }]
+        return [gameId, { ...base, unlocked: true, personalBest: personalBest?.score ?? null, leaderboard: null }]
       }
 
       const scores = await prisma.gameHighScore.findMany({
@@ -61,8 +61,8 @@ export async function getGames(userId: number, role: string): Promise<Record<str
       return [
         gameId,
         {
+          ...base,
           unlocked: true,
-          unlockLabel: label,
           personalBest: personalBest?.score ?? null,
           leaderboard: scores.map(({ user, score }) => ({ user, score })),
         },
