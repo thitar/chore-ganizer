@@ -29,7 +29,8 @@ only_in 'pointLog\.(create|createMany|update|updateMany|delete|deleteMany|upsert
   'PointLog writes must go through withLedger() (lifetimePoints cache + badges)' \
   backend/src
 
-if ! git grep --untracked -qF "res.cookie('XSRF-TOKEN'" -- backend/src/middleware/csrf.ts; then
+if ! git grep --untracked -nF "res.cookie('XSRF-TOKEN'" -- backend/src/middleware/csrf.ts \
+    | grep -qvE '^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*)'; then
   printf "FAIL: backend/src/middleware/csrf.ts must call res.cookie('XSRF-TOKEN', ...) with the string literal\n  (CodeQL js/missing-token-validation does not follow constants)\n\n"
   fail=1
 fi

@@ -2,11 +2,13 @@
 # Start a throwaway copy of the app beside whatever already holds 3010/5173
 # (usually the Docker deployment): fresh seeded SQLite DB, backend on
 # $UAT_API_PORT, Vite dev server on $UAT_WEB_PORT proxying to it.
-# Stop with scripts/uat/stop.sh. Logs + DB live in $UAT_DIR.
+# Logs, DB and the started process groups (pids) live in $UAT_DIR; the path of
+# the latest run is kept in $UAT_STATE so scripts/uat/stop.sh can find it.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 UAT_API_PORT=${UAT_API_PORT:-3110}
 UAT_WEB_PORT=${UAT_WEB_PORT:-5273}
+UAT_STATE=${UAT_STATE:-${TMPDIR:-/tmp}/chore-uat.current}
 UAT_DIR=${UAT_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/chore-uat.XXXXXX")}
 DB="file:$UAT_DIR/uat.db"
 
@@ -18,14 +20,23 @@ cd "$ROOT/backend"
 DATABASE_URL=$DB npx prisma db push --skip-generate >"$UAT_DIR/db.log" 2>&1
 DATABASE_URL=$DB npm run -s prisma:seed >>"$UAT_DIR/db.log" 2>&1
 
+# Each service runs in its own session (setsid), so its pid is also the process
+# group id and stop.sh can kill npx and the node child it spawns together.
+: >"$UAT_DIR/pids"
+echo "$UAT_DIR" >"$UAT_STATE"
+
 # NTFY/SMTP pointed nowhere so UAT never sends real notifications.
 PORT=$UAT_API_PORT DATABASE_URL=$DB NTFY_BASE_URL=http://127.0.0.1:9 SMTP_HOST= \
-  nohup npx ts-node --transpile-only src/server.ts >"$UAT_DIR/backend.log" 2>&1 &
+  setsid npx ts-node --transpile-only src/server.ts >"$UAT_DIR/backend.log" 2>&1 </dev/null &
+echo $! >>"$UAT_DIR/pids"
 
 cd "$ROOT/frontend"
 FRONTEND_PORT=$UAT_WEB_PORT API_PROXY_TARGET=http://localhost:$UAT_API_PORT \
-  nohup npx vite >"$UAT_DIR/frontend.log" 2>&1 &
+  setsid npx vite >"$UAT_DIR/frontend.log" 2>&1 </dev/null &
+echo $! >>"$UAT_DIR/pids"
 
 timeout 60 sh -c "until curl -sf localhost:$UAT_WEB_PORT/api/health >/dev/null; do sleep 1; done" || {
-  echo "did not come up; see $UAT_DIR/*.log" >&2; exit 1; }
+  echo "did not come up; see $UAT_DIR/*.log (stopping what was started)" >&2
+  UAT_DIR=$UAT_DIR sh "$ROOT/scripts/uat/stop.sh"
+  exit 1; }
 echo "UAT app: http://localhost:$UAT_WEB_PORT  (api :$UAT_API_PORT, logs+db: $UAT_DIR)"
