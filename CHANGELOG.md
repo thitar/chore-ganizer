@@ -5,6 +5,12 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.2] - 2026-12-05
+
+### Changed
+- Backend Docker image moves from `node:22-alpine3.18` (frozen at Node 22.2.0 on an end-of-life Alpine) to `node:22-alpine` (current Node 22 LTS on current Alpine). The image now installs `openssl` so Prisma picks its OpenSSL 3 engine, and `schema.prisma` lists `linux-musl-openssl-3.0.x` in `binaryTargets` (without both, the container crashed on start looking for `libssl.so.1.1`).
+- `backend/package.json` `engines.node` tightened to `^20.19.0 || >=22.12.0`, matching the root and frontend.
+
 ## [3.16.1] - 2026-12-05
 
 ### Fixed
