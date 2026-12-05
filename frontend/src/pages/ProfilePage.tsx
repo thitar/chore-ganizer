@@ -135,7 +135,7 @@ export function ProfilePage() {
     setIsUpdatingTopic(true)
     try {
       await usersApi.updateNtfyTopic(topicValue || null)
-      announce(queryClient, 'profileChanged')
+      announce(queryClient, 'notificationTopicChanged')
       setTopicEdit(false)
       setTopicSuccess('Topic saved!')
     } catch (err: any) {
@@ -181,7 +181,7 @@ export function ProfilePage() {
     try {
       const value = familyValueMap[userId] || null
       await usersApi.updateUserNtfyTopic(userId, value)
-      announce(queryClient, 'profileChanged')
+      announce(queryClient, 'notificationTopicChanged')
       setFamilyEditMap((prev) => ({ ...prev, [userId]: false }))
       setTopicSuccess('Family member topic saved!')
     } catch (err: any) {

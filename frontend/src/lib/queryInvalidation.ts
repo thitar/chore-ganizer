@@ -20,7 +20,7 @@ export type DomainEvent =
   | 'gameScoreSubmitted'
   | 'usersChanged'
   | 'userColorChanged'
-  | 'profileChanged'
+  | 'notificationTopicChanged'
   | 'passwordChanged'
   | 'loggedIn'
 
@@ -33,6 +33,7 @@ const GAMES = ['games']
 const TEMPLATES = ['templates']
 const RECURRING = ['recurring-chores']
 const USERS = ['users']
+const AUTH = ['auth']
 const ME = ['auth', 'me']
 
 /** Every view that lists chore instances (each embeds status, due date, template and assignee colour). */
@@ -54,11 +55,12 @@ export const INVALIDATIONS = {
   templateChanged: [TEMPLATES, RECURRING, ...CHORE_VIEWS],
   pointsAdjusted: REWARDS,
   gameScoreSubmitted: [GAMES],
-  usersChanged: [USERS],
-  userColorChanged: [USERS, ME, ...CHORE_VIEWS],
-  profileChanged: [USERS, ME],
+  usersChanged: [USERS, POINTS],
+  // The colour is embedded in chore views, recurring chores, points/leaderboards and game leaderboards.
+  userColorChanged: [USERS, ME, RECURRING, ...CHORE_VIEWS, ...REWARDS],
+  notificationTopicChanged: [USERS, ME],
   passwordChanged: [ME],
-  loggedIn: [['auth']],
+  loggedIn: [AUTH],
 } satisfies Record<DomainEvent, readonly QueryKey[]>
 
 export function announce(queryClient: QueryClient, event: DomainEvent): Promise<void> {

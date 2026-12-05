@@ -42,7 +42,10 @@ describe('INVALIDATIONS', () => {
 
   it('a colour change refreshes every view that embeds the user colour', () => {
     expect(INVALIDATIONS.userColorChanged).toEqual(
-      expect.arrayContaining([['users'], ['auth', 'me'], ['assignments'], ['overdue'], ['calendar']]),
+      expect.arrayContaining([
+        ['users'], ['auth', 'me'], ['assignments'], ['overdue'], ['calendar'],
+        ['recurring-chores'], ['points'], ['games'],
+      ]),
     )
   })
 
