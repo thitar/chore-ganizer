@@ -2,7 +2,8 @@ import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import bcrypt from 'bcrypt'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Domain labels exclude "." so each dot has one way to match: linear time (CodeQL js/polynomial-redos).
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 const HEX_REGEX = /^#[0-9A-Fa-f]{6}$/
 const NTFY_TOPIC_REGEX = /^[-_A-Za-z0-9]{12,64}$/
 

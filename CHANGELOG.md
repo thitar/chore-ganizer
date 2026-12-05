@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.16.5] - 2026-12-05
 
+### Fixed
+- Email validation on user creation could take seconds on a crafted address (polynomial regex backtracking, CodeQL `js/polynomial-redos`); the pattern is now linear and also rejects empty domain labels like `a@home..local` (#307).
+
 ### Changed
 - One game catalogue: `GAME_DEFS` moves to `backend/src/services/games.catalog.ts`, and a backend test fails if its game ids differ from the frontend registry's or if a game's unlock badge isn't in `BADGE_CATALOG` (#288).
 - `GET /api/games/me` entries carry `unlockLabel` (the unlock badge's name from `BADGE_CATALOG`); the frontend registry no longer keeps its own copy (#288).
