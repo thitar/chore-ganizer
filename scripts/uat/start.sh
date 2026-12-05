@@ -24,6 +24,11 @@ DATABASE_URL=$DB npm run -s prisma:seed >>"$UAT_DIR/db.log" 2>&1
 # group id and stop.sh can kill npx and the node child it spawns together.
 : >"$UAT_DIR/pids"
 echo "$UAT_DIR" >"$UAT_STATE"
+# Until the health check passes, any exit (error, timeout, Ctrl-C, kill) stops
+# whatever was launched so far.
+up=0
+trap '[ "$up" = 1 ] || UAT_DIR=$UAT_DIR sh "$ROOT/scripts/uat/stop.sh" >/dev/null 2>&1' EXIT
+trap 'exit 130' INT TERM HUP
 
 # NTFY/SMTP pointed nowhere so UAT never sends real notifications.
 PORT=$UAT_API_PORT DATABASE_URL=$DB NTFY_BASE_URL=http://127.0.0.1:9 SMTP_HOST= \
@@ -36,7 +41,6 @@ FRONTEND_PORT=$UAT_WEB_PORT API_PROXY_TARGET=http://localhost:$UAT_API_PORT \
 echo $! >>"$UAT_DIR/pids"
 
 timeout 60 sh -c "until curl -sf localhost:$UAT_WEB_PORT/api/health >/dev/null; do sleep 1; done" || {
-  echo "did not come up; see $UAT_DIR/*.log (stopping what was started)" >&2
-  UAT_DIR=$UAT_DIR sh "$ROOT/scripts/uat/stop.sh"
-  exit 1; }
+  echo "did not come up; see $UAT_DIR/*.log (stopping what was started)" >&2; exit 1; }
+up=1
 echo "UAT app: http://localhost:$UAT_WEB_PORT  (api :$UAT_API_PORT, logs+db: $UAT_DIR)"
