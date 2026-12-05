@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Button } from '../components/ui/Button'
+import { GameCanvas } from './GameCanvas'
+import { toGameX, useGameLoop, type DrawFrame, type GameCanvasProps } from './useGameLoop'
 import {
   ENEMY_COLS,
   SPACE_INVADERS_HEIGHT,
@@ -9,12 +9,6 @@ import {
   moveShip,
   type SpaceInvadersGame,
 } from './spaceInvaders'
-
-interface SpaceInvadersCanvasProps {
-  onGameOver: (score: number) => void
-  onRestart: () => void
-  runId: number
-}
 
 // 8x8 pixel-art bitmaps, two animation frames per enemy variant (alternating
 // "legs" pose), scaled up to each enemy's actual width/height at draw time.
@@ -184,109 +178,72 @@ function drawGame(
   }
 }
 
-export function SpaceInvadersCanvas({ onGameOver, onRestart, runId }: SpaceInvadersCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<SpaceInvadersGame>(createSpaceInvadersGame())
-  const onGameOverRef = useRef(onGameOver)
-  onGameOverRef.current = onGameOver
+function createSpaceInvadersRenderer(): DrawFrame<SpaceInvadersGame> {
+  let explosions: Explosion[] = []
+  let levelFlashUntil = 0
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) return
-
-    let animationFrame = 0
-    let lastTimestamp: number | null = null
-    let active = true
-    let gameOverReported = false
-    let explosions: Explosion[] = []
-    let levelFlashUntil = 0
-
-    gameRef.current = createSpaceInvadersGame()
-    drawGame(context, gameRef.current, 0, explosions, levelFlashUntil)
-
-    const frame = (timestamp: number) => {
-      if (!active) return
-      const deltaSeconds = lastTimestamp === null ? 0 : (timestamp - lastTimestamp) / 1000
-      lastTimestamp = timestamp
-
-      gameRef.current = advanceSpaceInvadersGame(gameRef.current, deltaSeconds)
-
-      // The engine reports these directly (lastKilled/leveledUp) rather than the
-      // canvas inferring them by diffing frames, which used to silently miss the
-      // wave-clearing kill (enemies get rebuilt to a full new wave in the same
-      // tick) and could misfire after a restart if it compared against stale state.
-      if (gameRef.current.lastKilled) {
-        const { x, y, width, height } = gameRef.current.lastKilled
-        explosions.push({ x: x + width / 2, y: y + height / 2, startedAt: timestamp })
-      }
-
-      if (gameRef.current.leveledUp) {
-        levelFlashUntil = timestamp + LEVEL_FLASH_DURATION_MS
-      }
-
-      explosions = explosions.filter(e => timestamp - e.startedAt < EXPLOSION_DURATION_MS)
-
-      drawGame(context, gameRef.current, timestamp, explosions, levelFlashUntil)
-
-      if (gameRef.current.status === 'game-over') {
-        if (!gameOverReported) {
-          gameOverReported = true
-          onGameOverRef.current(gameRef.current.score)
-        }
-        return
-      }
-
-      animationFrame = requestAnimationFrame(frame)
+  return (context, game, timestamp) => {
+    // The engine reports these directly (lastKilled/leveledUp) rather than the
+    // canvas inferring them by diffing frames, which used to silently miss the
+    // wave-clearing kill (enemies get rebuilt to a full new wave in the same
+    // tick) and could misfire after a restart if it compared against stale state.
+    if (game.lastKilled) {
+      const { x, y, width, height } = game.lastKilled
+      explosions.push({ x: x + width / 2, y: y + height / 2, startedAt: timestamp })
     }
 
-    animationFrame = requestAnimationFrame(frame)
-
-    return () => {
-      active = false
-      cancelAnimationFrame(animationFrame)
+    if (game.leveledUp) {
+      levelFlashUntil = timestamp + LEVEL_FLASH_DURATION_MS
     }
-  }, [runId])
 
-  function toGameX(clientX: number): number {
-    const canvas = canvasRef.current
-    if (!canvas) return NaN
-    const bounds = canvas.getBoundingClientRect()
-    return (clientX - bounds.left) * (SPACE_INVADERS_WIDTH / bounds.width)
+    explosions = explosions.filter(e => timestamp - e.startedAt < EXPLOSION_DURATION_MS)
+
+    drawGame(context, game, timestamp, explosions, levelFlashUntil)
+  }
+}
+
+export function SpaceInvadersCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+  const { canvasRef, updateGame } = useGameLoop({
+    runId,
+    onGameOver,
+    createGame: createSpaceInvadersGame,
+    advance: advanceSpaceInvadersGame,
+    createRenderer: createSpaceInvadersRenderer,
+  })
+
+  function moveTo(canvas: HTMLCanvasElement, clientX: number) {
+    const shipX = toGameX(canvas, clientX, SPACE_INVADERS_WIDTH)
+    updateGame(game => moveShip(game, shipX))
   }
 
   function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
-    gameRef.current = moveShip(gameRef.current, toGameX(event.clientX))
+    moveTo(event.currentTarget, event.clientX)
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
-    gameRef.current = moveShip(gameRef.current, toGameX(event.clientX))
+    moveTo(event.currentTarget, event.clientX)
   }
 
   // Fallback touch handler for browsers that don't fire pointer events for touch
   function handleTouchMove(event: React.TouchEvent<HTMLCanvasElement>) {
     const t = event.touches[0]
     if (!t) return
-    gameRef.current = moveShip(gameRef.current, toGameX(t.clientX))
+    moveTo(event.currentTarget, t.clientX)
   }
 
   return (
-    <div className="space-y-3">
-      <canvas
-        ref={canvasRef}
-        width={SPACE_INVADERS_WIDTH}
-        height={SPACE_INVADERS_HEIGHT}
-        aria-label="Space Invaders game"
-        className="aspect-[8/5] w-full touch-none rounded-2xl border border-edge bg-[#0a0a12]"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onTouchStart={handleTouchMove}
-        onTouchMove={handleTouchMove}
-      />
-      <Button variant="secondary" onClick={onRestart}>
-        Restart Space Invaders
-      </Button>
-    </div>
+    <GameCanvas
+      canvasRef={canvasRef}
+      title="Space Invaders"
+      width={SPACE_INVADERS_WIDTH}
+      height={SPACE_INVADERS_HEIGHT}
+      frameClassName="aspect-[8/5] bg-[#0a0a12]"
+      onRestart={onRestart}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onTouchStart={handleTouchMove}
+      onTouchMove={handleTouchMove}
+    />
   )
 }

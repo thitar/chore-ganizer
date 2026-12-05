@@ -3,6 +3,7 @@ import { SnakeCanvas } from './SnakeCanvas'
 import { BreakoutCanvas } from './BreakoutCanvas'
 import { SpaceInvadersCanvas } from './SpaceInvadersCanvas'
 import { FlappyBirdCanvas } from './FlappyBirdCanvas'
+import type { GameCanvasProps } from './useGameLoop'
 
 export interface GameRegistryEntry {
   id: string
@@ -12,7 +13,7 @@ export interface GameRegistryEntry {
   instructions: string[]
   /** Display label for the unlock badge in the locked state, e.g. "10 Chores" */
   unlockLabel: string
-  Canvas: React.ComponentType<{ onGameOver: (score: number) => void; onRestart: () => void; runId: number }>
+  Canvas: React.ComponentType<GameCanvasProps>
 }
 
 /**
