@@ -1,15 +1,16 @@
-/// <reference types="vitest" />
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5173,
+    // Overridable so a second copy can run beside the Docker app on 3010 (scripts/uat/start.sh).
+    port: Number(process.env.FRONTEND_PORT) || 5173,
+    strictPort: !!process.env.FRONTEND_PORT,
     host: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3010',
+        target: process.env.API_PROXY_TARGET || 'http://localhost:3010',
         changeOrigin: true,
       },
     },

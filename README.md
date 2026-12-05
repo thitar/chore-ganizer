@@ -4,7 +4,7 @@ A family chore tracker: parents create and assign chores, kids complete them and
 
 ## Quick Start (Local Development)
 
-Requires Node.js 18+, Docker, and Docker Compose.
+Requires Node.js 20.19+ (Vite 8), Docker, and Docker Compose.
 
 **Frontend + Backend via Docker:**
 
