@@ -1,7 +1,7 @@
 # Multi-stage build for backend-v2 (Node.js + Prisma + Express)
 
 # ---- Stage 1: dependencies ----
-FROM node:22-alpine3.18 AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 
 # Install build deps
@@ -9,8 +9,12 @@ COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
 
 # ---- Stage 2: build ----
-FROM node:22-alpine3.18 AS build
+FROM node:22-alpine AS build
 WORKDIR /app
+
+# Prisma detects the engine's OpenSSL version via the openssl CLI; without it,
+# current Alpine falls back to the OpenSSL 1.1 engine and fails at runtime.
+RUN apk add --no-cache openssl
 
 # Install all deps (including dev) for TypeScript build
 COPY package.json package-lock.json* ./
@@ -24,7 +28,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # ---- Stage 3: runtime ----
-FROM node:22-alpine3.18 AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app
 
 # Install runtime deps only
@@ -37,7 +41,7 @@ COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/prisma ./prisma
 
 # Install runtime tools
-RUN apk add --no-cache su-exec tini curl
+RUN apk add --no-cache su-exec tini curl openssl
 
 # Create non-root user
 RUN addgroup -g 1001 -S appuser && \
