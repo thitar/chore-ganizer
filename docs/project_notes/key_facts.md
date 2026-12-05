@@ -50,6 +50,18 @@ Store secrets in `.env` (excluded via `.gitignore`) or a password manager.
 
 **Data directory ownership (gotcha):** The SQLite file lives at `${DATA_DIR}/chore-ganizer.db` (default `/opt/app-data/chore-ganizer/chore-ganizer.db`) as a host bind mount. The backend server runs as container `appuser` = **uid 1001**, but the host user is uid 1000. For the container to write, the data dir/db must be world-writable (`chmod 777` dir / `666` db) or owned by 1001 — otherwise the backend throws `attempt to write a readonly database`. The container entrypoint runs `prisma db push` but **cannot** seed (no `ts-node` in the `--omit=dev` runtime image); seed from the host (`cd backend && DATABASE_URL="file:${DATA_DIR}/chore-ganizer.db" npx prisma db seed`). After deleting/re-seeding the DB, restart the backend (open connections cache read-only state per connection).
 
+### GitHub Identities
+
+Each contributor acts on `thitar/chore-ganizer` under its own account (keys live outside the repo, never here):
+
+| Contributor | GitHub account | Runs on | Notes |
+|---|---|---|---|
+| Thitar (human) | `thitar` | ema.lab | Approves and merges PRs |
+| Claude Code | `claude-thitar[bot]` (GitHub App 6072326) | docker.lab | Opens PRs, pushes, replies to reviews. A user-level SessionStart hook (`~/.config/claude-thitar/`) points `gh`/`git` at the app for Claude sessions only |
+| Hermes | `hermes-homelab-thitar[bot]` | lyra.lab (SSH into docker.lab as `hermes`) | PR reviewer; posts issue comments starting `Reviewed head: <sha>` |
+| Graphify | `graphify-labs[bot]` | SaaS | PR reviewer on the first push only; inline comments |
+| OpenCode | `thitar` (no own identity yet) | docker.lab | |
+
 ### Environment Variables
 
 Full reference: [docs/OPERATIONS.md#environment-variables](../OPERATIONS.md#environment-variables). Highlights:
@@ -76,7 +88,8 @@ There is no `OVERDUE_PENALTY_*`, `SLOW_REQUEST_THRESHOLD_MS`, `COMPRESSION_ENABL
 ### Health & Observability
 
 - `/api/health` — the **only** health endpoint. Runs `prisma.user.count()`; `200` if the DB responds, `503` if it throws.
-- There is no `/api/health/live`, `/api/health/ready`, or `/api/metrics` endpoint in the current backend.
+- There is no `/api/health/live`, `/api/health/ready`, `/api/version` or `/api/metrics` endpoint in the current backend.
+- **Deployed version** (the health response carries none): `docker exec chore-ganizer-backend grep -m1 '"version"' package.json` and `docker exec chore-ganizer-frontend cat /etc/chore-ganizer/VERSION`.
 - Logging is plain `console.log`/`console.warn` to stdout — no structured/JSON logging, no log file, no rotation config.
 
 ### API Response Envelope
