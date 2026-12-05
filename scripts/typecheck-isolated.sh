@@ -7,7 +7,9 @@
 # node_modules ancestors and symlinks each package's own node_modules in.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/typecheck-isolated.XXXXXX")
+# Absolute base dir: the ancestor walk below never reaches / from a relative path.
+base=$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd) || base=/tmp
+TMP=$(mktemp -d "$base/typecheck-isolated.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM HUP
 

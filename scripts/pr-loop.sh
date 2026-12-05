@@ -7,21 +7,29 @@
 # Bots: hermes-homelab-thitar reviews every push (issue comment, "Reviewed head: <sha>").
 #       graphify-labs reviews only the first push (PR review + inline comments).
 set -euo pipefail
-cmd=${1:-}; pr=${2:-$(gh pr view --json number -q .number 2>/dev/null)}
-repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
+cmd=${1:-}; pr=${2:-$(gh pr view --json number -q .number 2>/dev/null || true)}
+repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
 HERMES=hermes-homelab-thitar
 
-checks() {
-  local rows rc=0 err
+# Sets $all to every check as name<TAB>state<TAB>link. On a lookup error or while
+# no checks are reported yet, prints why and returns 1 - never treat that as a pass.
+fetch_checks() {
+  local rc=0 err
   err=$(mktemp)
-  rows=$(gh pr checks "$pr" --json name,state,link \
-    -q '.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | [.name, .state, .link] | @tsv' 2>"$err") || rc=$?
-  # gh exits non-zero both for lookup errors and for failing/pending checks; only
+  all=$(gh pr checks "$pr" --json name,state,link -q '.[] | [.name, .state, .link] | @tsv' 2>"$err") || rc=$?
+  # gh exits non-zero both for lookup errors and for failing/pending checks (8); only
   # empty output plus a non-zero exit is an error (stderr minus gh's hint block).
-  if [ -z "$rows" ] && [ "$rc" -ne 0 ]; then
+  if [ -z "$all" ] && [ "$rc" -ne 0 ]; then
     echo "checks: lookup FAILED (gh exit $rc): $(grep -v '^hint:\|^ ' "$err" | head -3)"; rm -f "$err"; return 1
   fi
   rm -f "$err"
+  if [ -z "$all" ]; then echo "checks: none reported yet"; return 1; fi
+}
+
+checks() {
+  local all rows
+  fetch_checks || return 1
+  rows=$(awk -F'\t' '$2 != "SUCCESS" && $2 != "SKIPPED" && $2 != "NEUTRAL"' <<<"$all")
   if [ -z "$rows" ]; then echo "checks: all passed"; return; fi
   printf '%s\n' "$rows" | while IFS=$'\t' read -r name state link; do
     echo "check $name: $state"
@@ -46,6 +54,10 @@ findings() {
 
 wait_review() {
   local sha=${3:-$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null)}
+  # --watch returns at once while no checks are reported yet or the lookup fails,
+  # so first wait until the lookup returns real checks.
+  local all
+  for _ in $(seq 1 30); do fetch_checks >/dev/null && break; sleep 20; done  # ~10 min
   gh pr checks "$pr" --watch --interval 20 >/dev/null 2>&1 || true
   local reviewed=no
   for _ in $(seq 1 45); do  # ~15 min
@@ -58,6 +70,7 @@ wait_review() {
   echo "head ${sha:0:7} (hermes reviewed it: $reviewed)"; checks || true; findings
 }
 
+[ -n "$pr" ] || case "$cmd" in checks|findings|wait) echo "no PR for this branch; pass a PR number" >&2; exit 2;; esac
 case "$cmd" in
   checks) checks ;;
   findings) findings ;;
