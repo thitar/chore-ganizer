@@ -115,7 +115,8 @@ describe('OverduePage', () => {
     fireEvent.click(screen.getByText('Cancel Chore'))
 
     await waitFor(() => expect(mockCancel).toHaveBeenCalledWith(1, 'REGULAR', 10))
-    expect(screen.getByText('Chore canceled, 10 pts penalty applied.')).toBeInTheDocument()
+    // The toast renders after the mutation promise settles, a tick after the call.
+    expect(await screen.findByText('Chore canceled, 10 pts penalty applied.')).toBeInTheDocument()
   })
 
   it('shows Reschedule only for REGULAR chores', () => {
@@ -132,7 +133,7 @@ describe('OverduePage', () => {
     fireEvent.click(screen.getByText('Save Date'))
 
     await waitFor(() => expect(mockReschedule).toHaveBeenCalledWith(1, '2026-06-15'))
-    expect(screen.getByText('Due date updated.')).toBeInTheDocument()
+    expect(await screen.findByText('Due date updated.')).toBeInTheDocument()
   })
 
   it('marks an overdue chore complete and shows a toast', async () => {
@@ -142,7 +143,7 @@ describe('OverduePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /mark complete/i }))
 
     await waitFor(() => expect(mockComplete).toHaveBeenCalledWith(1, 'REGULAR'))
-    expect(screen.getByText('Chore marked complete! 🎉')).toBeInTheDocument()
+    expect(await screen.findByText('Chore marked complete! 🎉')).toBeInTheDocument()
   })
 
   it('shows an error toast when completing fails', async () => {

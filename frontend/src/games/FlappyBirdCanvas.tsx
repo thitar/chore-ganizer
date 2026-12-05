@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Button } from '../components/ui/Button'
+import { GameCanvas } from './GameCanvas'
+import { useGameLoop, type GameRunProps } from './useGameLoop'
 import {
   FLAPPY_BIRD_HEIGHT,
   FLAPPY_BIRD_WIDTH,
@@ -9,12 +9,6 @@ import {
   type Bird,
   type FlappyBirdGame,
 } from './flappyBird'
-
-interface FlappyBirdCanvasProps {
-  onGameOver: (score: number) => void
-  onRestart: () => void
-  runId: number
-}
 
 // 8x8 pixel-art bitmaps. Digits index into a color map (0 = transparent) so a
 // single bitmap can carry body + eye markings; the wing is a separate overlay
@@ -230,74 +224,29 @@ function drawGame(context: CanvasRenderingContext2D, game: FlappyBirdGame, times
   context.fillText(String(game.score), FLAPPY_BIRD_WIDTH / 2, 36)
 }
 
-export function FlappyBirdCanvas({ onGameOver, onRestart, runId }: FlappyBirdCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<FlappyBirdGame>(createFlappyBirdGame())
-  const onGameOverRef = useRef(onGameOver)
-  onGameOverRef.current = onGameOver
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) return
-
-    let animationFrame = 0
-    let lastTimestamp: number | null = null
-    let active = true
-    let gameOverReported = false
-
-    gameRef.current = createFlappyBirdGame()
-    drawGame(context, gameRef.current, 0)
-
-    const frame = (timestamp: number) => {
-      if (!active) return
-      const deltaSeconds = lastTimestamp === null ? 0 : (timestamp - lastTimestamp) / 1000
-      lastTimestamp = timestamp
-      gameRef.current = advanceFlappyBirdGame(gameRef.current, deltaSeconds)
-      drawGame(context, gameRef.current, timestamp)
-
-      if (gameRef.current.status === 'game-over') {
-        if (!gameOverReported) {
-          gameOverReported = true
-          onGameOverRef.current(gameRef.current.score)
-        }
-        return
-      }
-
-      animationFrame = requestAnimationFrame(frame)
-    }
-
-    animationFrame = requestAnimationFrame(frame)
-
-    return () => {
-      active = false
-      cancelAnimationFrame(animationFrame)
-    }
-  }, [runId])
+export function FlappyBirdCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
+  const { canvasRef, updateGame } = useGameLoop({
+    runId,
+    onGameOver,
+    createGame: createFlappyBirdGame,
+    advance: advanceFlappyBirdGame,
+    createRenderer: () => drawGame,
+  })
 
   function handleFlap() {
-    gameRef.current = flap(gameRef.current)
-  }
-
-  // Fallback touch handler for browsers that don't fire pointer events for touch
-  function handleTouchStart() {
-    handleFlap()
+    updateGame(flap)
   }
 
   return (
-    <div className="space-y-3">
-      <canvas
-        ref={canvasRef}
-        width={FLAPPY_BIRD_WIDTH}
-        height={FLAPPY_BIRD_HEIGHT}
-        aria-label="Flappy Bird game"
-        className="aspect-[8/5] w-full touch-none rounded-2xl border border-edge bg-[#11111a]"
-        onPointerDown={handleFlap}
-        onTouchStart={handleTouchStart}
-      />
-      <Button variant="secondary" onClick={onRestart}>
-        Restart Flappy Bird
-      </Button>
-    </div>
+    <GameCanvas
+      canvasRef={canvasRef}
+      title="Flappy Bird"
+      width={FLAPPY_BIRD_WIDTH}
+      height={FLAPPY_BIRD_HEIGHT}
+      onRestart={onRestart}
+      onPointerDown={handleFlap}
+      // Fallback for browsers that don't fire pointer events for touch
+      onTouchStart={handleFlap}
+    />
   )
 }

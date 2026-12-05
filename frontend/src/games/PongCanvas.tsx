@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import {
   PONG_HEIGHT,
   PONG_WIDTH,
@@ -7,13 +6,8 @@ import {
   createPongGame,
   movePaddle,
 } from './pong'
-import { Button } from '../components/ui/Button'
-
-interface PongCanvasProps {
-  onGameOver: (score: number) => void
-  onRestart: () => void
-  runId: number
-}
+import { GameCanvas } from './GameCanvas'
+import { toGameX, useGameLoop, type GameRunProps } from './useGameLoop'
 
 function drawGame(context: CanvasRenderingContext2D, game: PongGame) {
   context.fillStyle = '#11111a'
@@ -51,57 +45,18 @@ function drawGame(context: CanvasRenderingContext2D, game: PongGame) {
   context.fillText(String(game.score), PONG_WIDTH / 2, PONG_HEIGHT / 2 - 18)
 }
 
-export function PongCanvas({ onGameOver, onRestart, runId }: PongCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<PongGame>(createPongGame())
-  const onGameOverRef = useRef(onGameOver)
-  onGameOverRef.current = onGameOver
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) return
-
-    let animationFrame = 0
-    let lastTimestamp: number | null = null
-    let active = true
-    let gameOverReported = false
-
-    gameRef.current = createPongGame()
-    drawGame(context, gameRef.current)
-
-    const frame = (timestamp: number) => {
-      if (!active) return
-      const deltaSeconds = lastTimestamp === null ? 0 : (timestamp - lastTimestamp) / 1000
-      lastTimestamp = timestamp
-      gameRef.current = advancePongGame(gameRef.current, deltaSeconds)
-      drawGame(context, gameRef.current)
-
-      if (gameRef.current.status === 'game-over') {
-        if (!gameOverReported) {
-          gameOverReported = true
-          onGameOverRef.current(gameRef.current.score)
-        }
-        return
-      }
-
-      animationFrame = requestAnimationFrame(frame)
-    }
-
-    animationFrame = requestAnimationFrame(frame)
-
-    return () => {
-      active = false
-      cancelAnimationFrame(animationFrame)
-    }
-  }, [runId])
+export function PongCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
+  const { canvasRef, updateGame } = useGameLoop({
+    runId,
+    onGameOver,
+    createGame: createPongGame,
+    advance: advancePongGame,
+    createRenderer: () => drawGame,
+  })
 
   function movePlayer(pointerEvent: React.PointerEvent<HTMLCanvasElement>) {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const bounds = canvas.getBoundingClientRect()
-    const pointerX = (pointerEvent.clientX - bounds.left) * (PONG_WIDTH / bounds.width)
-    gameRef.current = movePaddle(gameRef.current, pointerX)
+    const pointerX = toGameX(pointerEvent.currentTarget, pointerEvent.clientX, PONG_WIDTH)
+    updateGame(game => movePaddle(game, pointerX))
   }
 
   function handlePointerDown(pointerEvent: React.PointerEvent<HTMLCanvasElement>) {
@@ -110,17 +65,14 @@ export function PongCanvas({ onGameOver, onRestart, runId }: PongCanvasProps) {
   }
 
   return (
-    <div className="space-y-3">
-      <canvas
-        ref={canvasRef}
-        width={PONG_WIDTH}
-        height={PONG_HEIGHT}
-        aria-label="Pong game"
-        className="aspect-[8/5] w-full touch-none rounded-2xl border border-edge bg-[#11111a]"
-        onPointerDown={handlePointerDown}
-        onPointerMove={movePlayer}
-      />
-      <Button variant="secondary" onClick={onRestart}>Restart Pong</Button>
-    </div>
+    <GameCanvas
+      canvasRef={canvasRef}
+      title="Pong"
+      width={PONG_WIDTH}
+      height={PONG_HEIGHT}
+      onRestart={onRestart}
+      onPointerDown={handlePointerDown}
+      onPointerMove={movePlayer}
+    />
   )
 }

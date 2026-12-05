@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
-import { Button } from '../components/ui/Button'
+import { useRef } from 'react'
+import { GameCanvas } from './GameCanvas'
+import { useGameLoop, type GameRunProps } from './useGameLoop'
 import {
   SNAKE_CANVAS_SIZE,
   SNAKE_GRID_HEIGHT,
@@ -10,12 +11,6 @@ import {
   type SnakeDirection,
   type SnakeGame,
 } from './snake'
-
-interface SnakeCanvasProps {
-  onGameOver: (score: number) => void
-  onRestart: () => void
-  runId: number
-}
 
 const CELL = SNAKE_CANVAS_SIZE / SNAKE_GRID_WIDTH
 const SWIPE_THRESHOLD_PX = 20
@@ -88,53 +83,17 @@ function drawGame(context: CanvasRenderingContext2D, game: SnakeGame) {
   }
 }
 
-export function SnakeCanvas({ onGameOver, onRestart, runId }: SnakeCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<SnakeGame>(createSnakeGame())
-  const onGameOverRef = useRef(onGameOver)
-  onGameOverRef.current = onGameOver
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) return
-
-    let animationFrame = 0
-    let lastTimestamp: number | null = null
-    let active = true
-    let gameOverReported = false
-
-    gameRef.current = createSnakeGame()
-    drawGame(context, gameRef.current)
-
-    const frame = (timestamp: number) => {
-      if (!active) return
-      const deltaSeconds = lastTimestamp === null ? 0 : (timestamp - lastTimestamp) / 1000
-      lastTimestamp = timestamp
-      gameRef.current = advanceSnakeGame(gameRef.current, deltaSeconds)
-      drawGame(context, gameRef.current)
-
-      if (gameRef.current.status === 'game-over') {
-        if (!gameOverReported) {
-          gameOverReported = true
-          onGameOverRef.current(gameRef.current.score)
-        }
-        return
-      }
-
-      animationFrame = requestAnimationFrame(frame)
-    }
-
-    animationFrame = requestAnimationFrame(frame)
-
-    return () => {
-      active = false
-      cancelAnimationFrame(animationFrame)
-    }
-  }, [runId])
+export function SnakeCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
+  const { canvasRef, updateGame } = useGameLoop({
+    runId,
+    onGameOver,
+    createGame: createSnakeGame,
+    advance: advanceSnakeGame,
+    createRenderer: () => drawGame,
+  })
 
   function handleSwipe(direction: SnakeDirection) {
-    gameRef.current = steerSnake(gameRef.current, direction)
+    updateGame(game => steerSnake(game, direction))
   }
 
   // Pointer-based swipe (covers touch + mouse drag); threshold defined above
@@ -179,22 +138,18 @@ export function SnakeCanvas({ onGameOver, onRestart, runId }: SnakeCanvasProps) 
   }
 
   return (
-    <div className="space-y-3">
-      <canvas
-        ref={canvasRef}
-        width={SNAKE_CANVAS_SIZE}
-        height={SNAKE_CANVAS_SIZE}
-        aria-label="Snake game"
-        className="aspect-square w-full touch-none rounded-2xl border border-edge bg-[#11111a]"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      />
-      <Button variant="secondary" onClick={onRestart}>
-        Restart Snake
-      </Button>
-    </div>
+    <GameCanvas
+      canvasRef={canvasRef}
+      title="Snake"
+      width={SNAKE_CANVAS_SIZE}
+      height={SNAKE_CANVAS_SIZE}
+      frameClassName="aspect-square bg-[#11111a]"
+      onRestart={onRestart}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    />
   )
 }
