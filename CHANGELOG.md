@@ -5,6 +5,14 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.4] - 2026-12-05
+
+### Fixed
+- On daylight-saving change days, the overdue list's "start of today" cutoff was an hour off (it used the UTC offset at the current time instead of at local midnight), so chores due in that hour were wrongly included or left out (#304).
+
+### Changed
+- Push notifications: every message formatter returns one typed message that `sendNtfy(topic, message)` takes whole; pass-through wrappers removed; timezone helpers moved to `services/local-time.ts` (#289).
+
 ## [3.16.3] - 2026-12-05
 
 ### Fixed
