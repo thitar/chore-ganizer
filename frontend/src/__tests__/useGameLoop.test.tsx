@@ -102,8 +102,7 @@ describe('useGameLoop', () => {
     harness.runNextFrame()
 
     rerender(<LoopHost runId={1} onGameOver={onGameOver} />)
-    const latestFrame = vi.mocked(requestAnimationFrame).mock.lastCall![0]
-    latestFrame(16)
+    harness.runNextFrame()
 
     expect(onGameOver).toHaveBeenCalledTimes(2)
   })

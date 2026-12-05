@@ -1,5 +1,5 @@
 import { GameCanvas } from './GameCanvas'
-import { toGameX, useGameLoop, type DrawFrame, type GameCanvasProps } from './useGameLoop'
+import { toGameX, useGameLoop, type DrawFrame, type GameRunProps } from './useGameLoop'
 import {
   ENEMY_COLS,
   SPACE_INVADERS_HEIGHT,
@@ -202,7 +202,7 @@ function createSpaceInvadersRenderer(): DrawFrame<SpaceInvadersGame> {
   }
 }
 
-export function SpaceInvadersCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+export function SpaceInvadersCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
   const { canvasRef, updateGame } = useGameLoop({
     runId,
     onGameOver,

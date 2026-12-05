@@ -12,7 +12,11 @@ import { afterEach, beforeEach, vi } from 'vitest'
 export interface CanvasHarness {
   /** Fresh per test; every method the renderers use is a `vi.fn`. */
   context: CanvasRenderingContext2D
-  /** Invokes the first frame callback the loop requested (its `frame` function). */
+  /**
+   * Invokes the most recently requested frame callback. After game-over the loop
+   * stops requesting, so calling it again replays the last frame (that is how
+   * the "reported once" contract is exercised).
+   */
   runNextFrame(timestamp?: number): void
 }
 
@@ -31,11 +35,11 @@ function createMockContext(): CanvasRenderingContext2D {
 
 export function setupCanvasHarness(): CanvasHarness {
   const harness = {} as CanvasHarness
-  let animationCallbacks: Map<number, FrameRequestCallback>
+  let latestFrame: { id: number; callback: FrameRequestCallback } | null
 
   beforeEach(() => {
     const context = createMockContext()
-    animationCallbacks = new Map()
+    latestFrame = null
     let nextAnimationFrameId = 1
 
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context)
@@ -56,18 +60,17 @@ export function setupCanvasHarness(): CanvasHarness {
     })
     vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
       const id = nextAnimationFrameId++
-      animationCallbacks.set(id, callback)
+      latestFrame = { id, callback }
       return id
     }))
     vi.stubGlobal('cancelAnimationFrame', vi.fn((id: number) => {
-      animationCallbacks.delete(id)
+      if (latestFrame?.id === id) latestFrame = null
     }))
 
     harness.context = context
     harness.runNextFrame = (timestamp = 16) => {
-      const callback = animationCallbacks.get(1)
-      if (!callback) throw new Error('Expected an animation frame callback')
-      callback(timestamp)
+      if (!latestFrame) throw new Error('Expected a pending animation frame callback')
+      latestFrame.callback(timestamp)
     }
   })
 

@@ -1,5 +1,5 @@
 import { GameCanvas } from './GameCanvas'
-import { useGameLoop, type GameCanvasProps } from './useGameLoop'
+import { useGameLoop, type GameRunProps } from './useGameLoop'
 import {
   FLAPPY_BIRD_HEIGHT,
   FLAPPY_BIRD_WIDTH,
@@ -224,7 +224,7 @@ function drawGame(context: CanvasRenderingContext2D, game: FlappyBirdGame, times
   context.fillText(String(game.score), FLAPPY_BIRD_WIDTH / 2, 36)
 }
 
-export function FlappyBirdCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+export function FlappyBirdCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
   const { canvasRef, updateGame } = useGameLoop({
     runId,
     onGameOver,

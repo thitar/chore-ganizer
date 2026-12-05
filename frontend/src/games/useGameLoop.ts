@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 
 /** Props every game canvas receives from GamesPage via the registry. */
-export interface GameCanvasProps {
+export interface GameRunProps {
   onGameOver: (score: number) => void
   onRestart: () => void
   runId: number

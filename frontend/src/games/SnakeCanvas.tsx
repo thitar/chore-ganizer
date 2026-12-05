@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { GameCanvas } from './GameCanvas'
-import { useGameLoop, type GameCanvasProps } from './useGameLoop'
+import { useGameLoop, type GameRunProps } from './useGameLoop'
 import {
   SNAKE_CANVAS_SIZE,
   SNAKE_GRID_HEIGHT,
@@ -83,7 +83,7 @@ function drawGame(context: CanvasRenderingContext2D, game: SnakeGame) {
   }
 }
 
-export function SnakeCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+export function SnakeCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
   const { canvasRef, updateGame } = useGameLoop({
     runId,
     onGameOver,

@@ -7,7 +7,7 @@ import {
   movePaddle,
 } from './pong'
 import { GameCanvas } from './GameCanvas'
-import { toGameX, useGameLoop, type GameCanvasProps } from './useGameLoop'
+import { toGameX, useGameLoop, type GameRunProps } from './useGameLoop'
 
 function drawGame(context: CanvasRenderingContext2D, game: PongGame) {
   context.fillStyle = '#11111a'
@@ -45,7 +45,7 @@ function drawGame(context: CanvasRenderingContext2D, game: PongGame) {
   context.fillText(String(game.score), PONG_WIDTH / 2, PONG_HEIGHT / 2 - 18)
 }
 
-export function PongCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+export function PongCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
   const { canvasRef, updateGame } = useGameLoop({
     runId,
     onGameOver,

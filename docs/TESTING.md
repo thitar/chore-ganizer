@@ -26,7 +26,7 @@ DATABASE_URL="file:./dev.db" npm test
 
 ## Frontend (`frontend/`, Vitest)
 
-`npm test` (`vitest run`). `src/test/setup.ts` only wires `jest-dom` matchers and `cleanup()`; there is no shared `utils.tsx`, mock-data factory or `renderWithRouter`. Mock API modules per test with `vi.mock()`. Typecheck with `npx tsc --noEmit` (app) and `npx tsc -p tsconfig.node.json --noEmit` (`vite.config.ts`) — but see `typecheck:isolated` below before trusting a local pass.
+`npm test` (`vitest run`). `src/test/setup.ts` only wires `jest-dom` matchers and `cleanup()`; there is no shared `utils.tsx`, mock-data factory or `renderWithRouter`. Mock API modules per test with `vi.mock()`. The one shared helper is `src/__tests__/helpers/canvasHarness.ts` for game canvases (fake 2D context, manual `requestAnimationFrame`); the loop contract itself is tested once in `useGameLoop.test.tsx`, so canvas tests cover only drawing and input. Typecheck with `npx tsc --noEmit` (app) and `npx tsc -p tsconfig.node.json --noEmit` (`vite.config.ts`) — but see `typecheck:isolated` below before trusting a local pass.
 
 ## E2E (`e2e/`, Playwright, repo root)
 

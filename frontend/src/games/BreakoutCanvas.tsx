@@ -7,7 +7,7 @@ import {
   movePaddle,
 } from './breakout'
 import { GameCanvas } from './GameCanvas'
-import { toGameX, useGameLoop, type DrawFrame, type GameCanvasProps } from './useGameLoop'
+import { toGameX, useGameLoop, type DrawFrame, type GameRunProps } from './useGameLoop'
 
 const LEVEL_FLASH_DURATION_MS = 1000
 const LIFE_LOST_FLASH_DURATION_MS = 1000
@@ -107,7 +107,7 @@ function createBreakoutRenderer(): DrawFrame<BreakoutGame> {
   }
 }
 
-export function BreakoutCanvas({ onGameOver, onRestart, runId }: GameCanvasProps) {
+export function BreakoutCanvas({ onGameOver, onRestart, runId }: GameRunProps) {
   const { canvasRef, updateGame } = useGameLoop({
     runId,
     onGameOver,
