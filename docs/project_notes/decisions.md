@@ -18,11 +18,11 @@ Date-ordered Architectural Decision Records (ADRs).
 **Context:**
 - `sendNtfy()` needed to signal success/failure to callers who await the result
 - The due-soon sweep function needs to know if notification succeeded before marking `dueNotifiedAt`
-- Higher-level wrappers (`notifyChoreAssigned`, `notifyChoreCompleted`) should remain fire-and-forget via `void`
+- Other call sites (assigned, completed, overdue, badge) should remain fire-and-forget via `void`
 
 **Decision:**
 - `sendNtfy()` returns `Promise<boolean>` — `true` on success, `false` on failure/noop
-- Domain wrappers call `void sendNtfy(...)` to fire-and-forget
+- Call sites pass a formatter's `NtfyMessage` as `void sendNtfy(topic, message)` to fire-and-forget (pass-through wrappers removed in #289)
 - The sweep function `notifyDueSoon()` `await`s the result
 
 **Alternatives Considered:**
