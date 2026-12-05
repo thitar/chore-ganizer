@@ -1,8 +1,8 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { generateOccurrences } from './recurring.service'
-import { notifyChoreAssigned, isNtfyConfigured, sendNtfy } from './notification.service'
-import { dueSoonBody } from './notification.formatters'
+import { isNtfyConfigured, sendNtfy } from './notification.service'
+import { assignedMessage, dueSoonMessage } from './notification.formatters'
 import * as choreInstance from './chore-instance'
 
 const TEMPLATE_SELECT = {
@@ -36,7 +36,7 @@ export async function create(data: {
     },
   })
 
-  if (enriched) void notifyChoreAssigned(enriched)
+  if (enriched) void sendNtfy(enriched.assignedTo.ntfyTopic, assignedMessage(enriched))
 
   return enriched ?? created
 }
@@ -136,7 +136,7 @@ export async function notifyDueSoon(
 
   for (const item of dueItems) {
     const topic = item.assignedTo!.ntfyTopic!
-    const { title, body, priority, tags, click } = dueSoonBody({
+    const message = dueSoonMessage({
       id: item.id,
       template: { title: item.template.title, points: item.template.points },
       dueDate: new Date(item.dueDate + 'T00:00:00Z'),
@@ -147,7 +147,7 @@ export async function notifyDueSoon(
     // and only the winner sends.
     if (!(await choreInstance.markDueNotified({ id: item.id, type: item.type }))) continue
 
-    const ok = await sendNtfy(topic, title, body, { priority, tags, click })
+    const ok = await sendNtfy(topic, message)
     if (ok) notified.add(item.id)
   }
 

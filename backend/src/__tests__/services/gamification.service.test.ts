@@ -383,9 +383,11 @@ describe('awardBadges', () => {
     expect(sendNtfy).toHaveBeenCalledTimes(1) // first-chore only
     expect(sendNtfy).toHaveBeenCalledWith(
       'alice-topic-123',
-      'Chore-Ganizer',
-      expect.stringContaining('First Chore'),
-      expect.objectContaining({ click: '/profile' })
+      expect.objectContaining({
+        title: 'Chore-Ganizer',
+        body: expect.stringContaining('First Chore'),
+        click: '/profile',
+      })
     )
   })
 

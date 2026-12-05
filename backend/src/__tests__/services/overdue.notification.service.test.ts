@@ -15,21 +15,12 @@ jest.mock('../../config/prisma', () => ({
 const { prisma } = require('../../config/prisma')
 
 let notifyOverdue: typeof import('../../services/overdue.notification.service').notifyOverdue
-let localDateStr: typeof import('../../services/overdue.notification.service').localDateStr
 
 beforeEach(() => {
   jest.clearAllMocks()
   delete require.cache[require.resolve('../../services/overdue.notification.service')]
   const mod = require('../../services/overdue.notification.service')
   notifyOverdue = mod.notifyOverdue
-  localDateStr = mod.localDateStr
-})
-
-describe('localDateStr', () => {
-  it('formats a UTC date into a date string in the configured timezone', () => {
-    expect(localDateStr(new Date('2026-08-02T00:00:00Z'), 'Europe/Oslo')).toBe('2026-08-02')
-    expect(localDateStr(new Date('2026-08-02T22:00:00Z'), 'Europe/Oslo')).toBe('2026-08-03')
-  })
 })
 
 describe('notifyOverdue', () => {

@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { sendNtfy } from './notification.service'
-import { nudgeBody } from './notification.formatters'
+import { nudgeMessage } from './notification.formatters'
 import * as choreInstance from './chore-instance'
 
 const NUDGE_COOLDOWN_MS = 15 * 60 * 1000
@@ -31,11 +31,11 @@ export async function nudge({ id, type, parentId }: { id: number; type: choreIns
     throw new AppError('You already nudged this chore. Try again soon.', 429)
   }
 
-  const { title, body, priority, tags, click } = nudgeBody(
+  const message = nudgeMessage(
     { id, template: row.template, dueDate: row.dueDate },
     parent?.name ?? 'your parent'
   )
-  const sent = await sendNtfy(row.assignedTo.ntfyTopic, title, body, { priority, tags, click })
+  const sent = await sendNtfy(row.assignedTo.ntfyTopic, message)
   if (!sent) {
     await choreInstance.releaseNudge({ id, type }, row.lastNudgedAt)
     throw new AppError('Failed to deliver the reminder. Please try again.', 502)

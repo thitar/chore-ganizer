@@ -1,11 +1,9 @@
 import {
   sendNtfy,
   sendTestNotification,
-  notifyChoreAssigned,
-  notifyChoreDueSoon,
-  notifyChoreCompleted,
   notifyParentsOfChoreCompletion,
 } from '../../services/notification.service'
+import type { NtfyMessage } from '../../services/notification.formatters'
 
 jest.mock('../../config/notifications', () => ({
   isNtfyConfigured: true,
@@ -30,6 +28,10 @@ const mockAssignment = {
   dueDate: new Date('2026-07-15T00:00:00Z'),
 }
 
+function msg(extra: Partial<NtfyMessage> = {}): NtfyMessage {
+  return { title: 'Title', body: 'body', ...extra }
+}
+
 function restoreFrontendUrl(original: string | undefined) {
   if (original === undefined) {
     delete process.env.FRONTEND_URL
@@ -49,7 +51,7 @@ describe('notification.service', () => {
 
   describe('sendNtfy', () => {
     it('calls fetch with correct URL and headers', async () => {
-      await sendNtfy('test-topic', 'Test Title', 'Test body', { priority: 4, tags: ['warning'] })
+      await sendNtfy('test-topic', { title: 'Test Title', body: 'Test body', priority: 4, tags: ['warning'] })
       expect(global.fetch).toHaveBeenCalledWith(
         'https://ntfy.example.com/test-topic',
         expect.objectContaining({
@@ -65,7 +67,7 @@ describe('notification.service', () => {
     })
 
     it('encodes topic in URL', async () => {
-      await sendNtfy('test/topic', 'Title', 'body')
+      await sendNtfy('test/topic', msg())
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('test%2Ftopic'),
         expect.anything()
@@ -73,25 +75,25 @@ describe('notification.service', () => {
     })
 
     it('sets Priority header as string', async () => {
-      await sendNtfy('topic', 'Title', 'body', { priority: 5 })
+      await sendNtfy('topic', msg({ priority: 5 }))
       const callArgs = (global.fetch as jest.Mock).mock.calls[0]
       expect(callArgs[1].headers.Priority).toBe('5')
     })
 
     it('joins tags array with comma for Tags header', async () => {
-      await sendNtfy('topic', 'Title', 'body', { tags: ['tag1', 'tag2'] })
+      await sendNtfy('topic', msg({ tags: ['tag1', 'tag2'] }))
       const callArgs = (global.fetch as jest.Mock).mock.calls[0]
       expect(callArgs[1].headers.Tags).toBe('tag1,tag2')
     })
 
     it('omits Tags header when tags array is empty', async () => {
-      await sendNtfy('topic', 'Title', 'body', { tags: [] })
+      await sendNtfy('topic', msg({ tags: [] }))
       const callArgs = (global.fetch as jest.Mock).mock.calls[0]
       expect(callArgs[1].headers.Tags).toBeUndefined()
     })
 
     it('omits Click header when click is undefined', async () => {
-      await sendNtfy('topic', 'Title', 'body')
+      await sendNtfy('topic', msg())
       const callArgs = (global.fetch as jest.Mock).mock.calls[0]
       expect(callArgs[1].headers.Click).toBeUndefined()
     })
@@ -100,7 +102,7 @@ describe('notification.service', () => {
       const original = process.env.FRONTEND_URL
       process.env.FRONTEND_URL = 'https://chore.example.com'
       try {
-        await sendNtfy('topic', 'Title', 'body', { click: '/chores/42' })
+        await sendNtfy('topic', msg({ click: '/chores/42' }))
         const callArgs = (global.fetch as jest.Mock).mock.calls[0]
         expect(callArgs[1].headers.Click).toBe('https://chore.example.com/chores/42')
       } finally {
@@ -112,7 +114,7 @@ describe('notification.service', () => {
       const original = process.env.FRONTEND_URL
       process.env.FRONTEND_URL = 'https://chore.example.com/'
       try {
-        await sendNtfy('topic', 'Title', 'body', { click: '/profile' })
+        await sendNtfy('topic', msg({ click: '/profile' }))
         const callArgs = (global.fetch as jest.Mock).mock.calls[0]
         expect(callArgs[1].headers.Click).toBe('https://chore.example.com/profile')
       } finally {
@@ -124,7 +126,7 @@ describe('notification.service', () => {
       const original = process.env.FRONTEND_URL
       delete process.env.FRONTEND_URL
       try {
-        await sendNtfy('topic', 'Title', 'body', { click: '/chores/42' })
+        await sendNtfy('topic', msg({ click: '/chores/42' }))
         const callArgs = (global.fetch as jest.Mock).mock.calls[0]
         expect(callArgs[1].headers.Click).toBeUndefined()
       } finally {
@@ -136,7 +138,7 @@ describe('notification.service', () => {
       const original = process.env.FRONTEND_URL
       process.env.FRONTEND_URL = 'https://chore.example.com'
       try {
-        await sendNtfy('topic', 'Title', 'body')
+        await sendNtfy('topic', msg())
         const callArgs = (global.fetch as jest.Mock).mock.calls[0]
         expect(callArgs[1].headers.Click).toBeUndefined()
       } finally {
@@ -144,8 +146,14 @@ describe('notification.service', () => {
       }
     })
 
+    it('defaults Priority to 3 when the message has none', async () => {
+      await sendNtfy('topic', msg())
+      const callArgs = (global.fetch as jest.Mock).mock.calls[0]
+      expect(callArgs[1].headers.Priority).toBe('3')
+    })
+
     it('uses AbortController with 3000ms timeout', async () => {
-      await sendNtfy('topic', 'Title', 'body')
+      await sendNtfy('topic', msg())
       const callArgs = (global.fetch as jest.Mock).mock.calls[0]
       expect(callArgs[1].signal).toBeDefined()
     })
@@ -162,12 +170,12 @@ describe('notification.service', () => {
 
     it('does not call fetch when config is disabled', async () => {
       const { sendNtfy: sendNtfyDisabled } = require('../../services/notification.service')
-      await sendNtfyDisabled('topic', 'Title', 'body')
+      await sendNtfyDisabled('topic', msg())
       expect(global.fetch).not.toHaveBeenCalled()
     })
 
     it('does not call fetch when topic is null', async () => {
-      await sendNtfy(null, 'Title', 'body')
+      await sendNtfy(null, msg())
       expect(global.fetch).not.toHaveBeenCalled()
     })
   })
@@ -175,83 +183,29 @@ describe('notification.service', () => {
   describe('sendNtfy - error handling', () => {
     it('does not throw on fetch rejection', async () => {
       jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'))
-      await expect(sendNtfy('topic', 'Title', 'body')).resolves.not.toThrow()
+      await expect(sendNtfy('topic', msg())).resolves.not.toThrow()
     })
 
     it('logs warning on fetch rejection', async () => {
       jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'))
       const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
-      await sendNtfy('topic', 'Title', 'body')
+      await sendNtfy('topic', msg())
       expect(consoleWarnSpy).toHaveBeenCalledWith('[ntfy] send failed for topic topic: Network error')
       consoleWarnSpy.mockRestore()
     })
 
     it('returns false when the server responds with a non-2xx status', async () => {
       jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 401, statusText: 'Unauthorized' }))
-      const result = await sendNtfy('topic', 'Title', 'body')
+      const result = await sendNtfy('topic', msg())
       expect(result).toBe(false)
     })
 
     it('logs a warning when the server responds with a non-2xx status', async () => {
       jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 401, statusText: 'Unauthorized' }))
       const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation()
-      await sendNtfy('topic', 'Title', 'body')
+      await sendNtfy('topic', msg())
       expect(consoleWarnSpy).toHaveBeenCalledWith('[ntfy] send failed for topic topic: server responded 401 Unauthorized')
       consoleWarnSpy.mockRestore()
-    })
-  })
-
-  describe('notifyChoreAssigned', () => {
-    it('calls sendNtfy with correct topic from assignment', () => {
-      notifyChoreAssigned(mockAssignment)
-      expect(global.fetch).toHaveBeenCalled()
-    })
-
-    it('does not call sendNtfy when topic is null', () => {
-      notifyChoreAssigned({ ...mockAssignment, assignedTo: { ntfyTopic: null } })
-      expect(global.fetch).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('notifyChoreDueSoon', () => {
-    it('calls sendNtfy with correct topic', () => {
-      notifyChoreDueSoon(mockAssignment)
-      expect(global.fetch).toHaveBeenCalled()
-    })
-
-    it('does not call sendNtfy when topic is null', () => {
-      notifyChoreDueSoon({ ...mockAssignment, assignedTo: { ntfyTopic: null } })
-      expect(global.fetch).not.toHaveBeenCalled()
-    })
-
-    it('returns false when topic is null', async () => {
-      const result = await notifyChoreDueSoon({ ...mockAssignment, assignedTo: { ntfyTopic: null } })
-      expect(result).toBe(false)
-    })
-  })
-
-  describe('notifyChoreCompleted', () => {
-    it('calls sendNtfy twice with 2 parents both having topics', () => {
-      const parents = [{ ntfyTopic: 'parent1' }, { ntfyTopic: 'parent2' }]
-      notifyChoreCompleted(mockAssignment, parents)
-      expect(global.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it('calls sendNtfy once with 1 parent having topic, 1 null', () => {
-      const parents = [{ ntfyTopic: 'parent1' }, { ntfyTopic: null }]
-      notifyChoreCompleted(mockAssignment, parents)
-      expect(global.fetch).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not call sendNtfy with empty parents array', () => {
-      notifyChoreCompleted(mockAssignment, [])
-      expect(global.fetch).not.toHaveBeenCalled()
-    })
-
-    it('does not call sendNtfy with all parents null topics', () => {
-      const parents = [{ ntfyTopic: null }, { ntfyTopic: null }]
-      notifyChoreCompleted(mockAssignment, parents)
-      expect(global.fetch).not.toHaveBeenCalled()
     })
   })
 
@@ -317,6 +271,25 @@ describe('notification.service', () => {
         select: { ntfyTopic: true },
       })
       expect(global.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('skips parents without a topic', async () => {
+      prisma.user.findMany.mockResolvedValue([{ ntfyTopic: 'parent1' }, { ntfyTopic: null }])
+      await notifyParentsOfChoreCompletion(mockAssignment)
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(global.fetch).toHaveBeenCalledWith('https://ntfy.example.com/parent1', expect.anything())
+    })
+
+    it('sends the completed message to each parent', async () => {
+      prisma.user.findMany.mockResolvedValue([{ ntfyTopic: 'parent1' }])
+      await notifyParentsOfChoreCompletion(mockAssignment)
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://ntfy.example.com/parent1',
+        expect.objectContaining({
+          body: 'Wash Dishes — +10 points earned',
+          headers: expect.objectContaining({ Title: 'Chore-Ganizer', Priority: '2', Tags: 'white_check_mark,star' }),
+        })
+      )
     })
 
     it('does not throw when the parent lookup fails, and logs a warning instead', async () => {

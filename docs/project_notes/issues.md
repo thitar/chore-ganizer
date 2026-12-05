@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Deepen the ntfy interface (refactor, no version bump)
+- `sendNtfy(topic, message)` takes the formatter's `NtfyMessage` (formatters renamed `*Body` → `*Message`); pass-through wrappers `notifyChoreAssigned`/`notifyChoreDueSoon`/`notifyChoreCompleted` deleted; timezone helpers moved to `services/local-time.ts`. Due-soon still fires from `assignment.getAll` (deferred). Issue https://github.com/thitar/chore-ganizer/issues/289
+
+---
+
 ### 2026-12-05 — Shared game loop for the five canvases (v3.16.3)
 - `useGameLoop` + `GameCanvas` replace five copied rAF loops and canvas/Restart markup; shared `canvasHarness` for canvas tests; new SnakeCanvas test; GamesPage's duplicate Restart removed. Issue #287, PR https://github.com/thitar/chore-ganizer/pull/302
 
