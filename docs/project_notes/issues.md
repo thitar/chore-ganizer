@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Retro guardrails after #295 review loop
+- `scripts/pr-loop.sh` (compact CI/bot-review loop); `npm run typecheck:isolated` (catches types borrowed from root/home `node_modules`); Node version single-sourced in `.nvmrc` + per-package `engines` enforced by `.npmrc` `engine-strict`; CODING_STANDARDS rule for background-process lifecycle in scripts.
+
+---
+
 ### 2026-12-05 — Retro guardrails after #286
 - `scripts/check-conventions.sh` (CI job `conventions`) enforces owner-file rules; isolated UAT launcher `scripts/uat/` + env-overridable Vite port/proxy; CLAUDE.md slimmed 13 KB → 2.4 KB (testing detail → `docs/TESTING.md`); new `CODING_STANDARDS.md`; VERSION_MAP uses `npm version --no-git-tag-version`.
 

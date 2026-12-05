@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Compact PR review-loop helper: prints only what needs acting on.
+#   scripts/pr-loop.sh checks   [pr]        failing/pending checks + their ##[error] lines
+#   scripts/pr-loop.sh findings [pr]        bot findings (hermes' latest Findings, graphify inline comments)
+#   scripts/pr-loop.sh wait     [pr] [sha]  block until checks finish and hermes reviewed <sha>
+#                                           (default: PR head), then print checks + findings
+# Bots: hermes-homelab-thitar reviews every push (issue comment, "Reviewed head: <sha>").
+#       graphify-labs reviews only the first push (PR review + inline comments).
+set -euo pipefail
+cmd=${1:-}; pr=${2:-$(gh pr view --json number -q .number 2>/dev/null)}
+repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
+HERMES=hermes-homelab-thitar
+
+checks() {
+  local rows rc=0 err
+  err=$(mktemp)
+  rows=$(gh pr checks "$pr" --json name,state,link \
+    -q '.[] | select(.state != "SUCCESS" and .state != "SKIPPED" and .state != "NEUTRAL") | [.name, .state, .link] | @tsv' 2>"$err") || rc=$?
+  # gh exits non-zero both for lookup errors and for failing/pending checks; only
+  # empty output plus a non-zero exit is an error (stderr minus gh's hint block).
+  if [ -z "$rows" ] && [ "$rc" -ne 0 ]; then
+    echo "checks: lookup FAILED (gh exit $rc): $(grep -v '^hint:\|^ ' "$err" | head -3)"; rm -f "$err"; return 1
+  fi
+  rm -f "$err"
+  if [ -z "$rows" ]; then echo "checks: all passed"; return; fi
+  printf '%s\n' "$rows" | while IFS=$'\t' read -r name state link; do
+    echo "check $name: $state"
+    run=$(sed -nE 's#.*/actions/runs/([0-9]+)/job/.*#\1#p' <<<"$link")
+    if [ "$state" = FAILURE ] && [ -n "$run" ]; then
+      gh run view "$run" --log-failed 2>/dev/null | grep -B4 '##\[error\]' | grep -v '##\[group\]\|##\[endgroup\]' \
+        | sed -E 's/^[^\t]*\t[^\t]*\t[0-9TZ:.-]+ //; s/\x1b\[[0-9;]*m//g' | uniq | head -40 | sed 's/^/  /'
+    fi
+  done
+}
+
+findings() {
+  echo "== hermes (latest review)"
+  gh api "repos/$repo/issues/$pr/comments" --paginate 2>/dev/null \
+    -q "[.[] | select(.user.login | startswith(\"$HERMES\"))] | last | .body // \"(none yet)\"" \
+    | awk '/^Reviewed head:|^## Verdict/ {print; next} /^## Findings/ {f=1; print; next} /^## / {f=0} f && NF'
+  echo "== graphify (inline comments)"
+  gh api "repos/$repo/pulls/$pr/comments" --paginate 2>/dev/null \
+    -q '.[] | select(.user.login | startswith("graphify")) | "\(.path):\(.line // .original_line)  \(.body | capture("\\*\\*(?<t>[^*]+)\\*\\*").t // "?")  [\(.original_commit_id[0:7])]"' \
+    || true
+}
+
+wait_review() {
+  local sha=${3:-$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null)}
+  gh pr checks "$pr" --watch --interval 20 >/dev/null 2>&1 || true
+  local reviewed=no
+  for _ in $(seq 1 45); do  # ~15 min
+    if gh api "repos/$repo/issues/$pr/comments" --paginate 2>/dev/null \
+      -q ".[] | select(.user.login | startswith(\"$HERMES\")) | .body" | grep -q "Reviewed head: ${sha:0:7}"; then
+      reviewed=yes; break
+    fi
+    sleep 20
+  done
+  echo "head ${sha:0:7} (hermes reviewed it: $reviewed)"; checks || true; findings
+}
+
+case "$cmd" in
+  checks) checks ;;
+  findings) findings ;;
+  wait) wait_review "$@" ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac
