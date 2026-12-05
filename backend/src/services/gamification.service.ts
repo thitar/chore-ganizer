@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma'
 import { sendNtfy } from './notification.service'
-import { badgeEarnedBody } from './notification.formatters'
+import { badgeEarnedMessage } from './notification.formatters'
 
 export const LEVEL_THRESHOLDS = [0, 50, 120, 220, 360, 550, 800, 1120, 1520, 2000]
 
@@ -258,7 +258,7 @@ export async function awardBadges(userId: number): Promise<void> {
     })
     if (!user?.ntfyTopic) return
     for (const badge of newlyEarned) {
-      await sendNtfy(user.ntfyTopic, badgeEarnedBody(badge))
+      await sendNtfy(user.ntfyTopic, badgeEarnedMessage(badge))
     }
   } catch (err) {
     console.warn(

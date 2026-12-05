@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma'
 import { sendNtfy, isNtfyConfigured, getOverdueConfig } from './notification.service'
-import { overdueBody } from './notification.formatters'
+import { overdueMessage } from './notification.formatters'
 import * as choreInstance from './chore-instance'
 import { localDateStr, localTime } from './local-time'
 
@@ -25,7 +25,7 @@ export async function notifyOverdue(now = new Date()): Promise<void> {
   const parents = await prisma.user.findMany({ where: { role: 'PARENT' }, select: { ntfyTopic: true } })
 
   for (const item of overdueItems) {
-    const message = overdueBody(
+    const message = overdueMessage(
       { id: item.id, template: item.template, dueDate: item.dueDate },
       now
     )

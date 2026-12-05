@@ -174,7 +174,7 @@ describe('assignmentService.create', () => {
 })
 
 describe('assignmentService.create — ntfy disabled', () => {
-  it('does not fire ntfy fetch when NTFY_BASE_URL is unset', async () => {
+  it('still returns the created assignment when the push is not delivered', async () => {
     const ns = require('../../services/notification.service')
     // Unconfigured ntfy makes sendNtfy resolve false without fetching.
     jest.spyOn(ns, 'sendNtfy').mockResolvedValue(false)

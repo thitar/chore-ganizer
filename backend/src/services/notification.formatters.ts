@@ -13,7 +13,7 @@ interface AssignmentInfo {
   dueDate: Date
 }
 
-export function assignedBody(a: AssignmentInfo): NtfyMessage {
+export function assignedMessage(a: AssignmentInfo): NtfyMessage {
   return {
     title: 'Chore-Ganizer',
     body: `${a.template.title} — due ${a.dueDate.toISOString().slice(0, 10)}`,
@@ -23,7 +23,7 @@ export function assignedBody(a: AssignmentInfo): NtfyMessage {
   }
 }
 
-export function dueSoonBody(a: AssignmentInfo): NtfyMessage {
+export function dueSoonMessage(a: AssignmentInfo): NtfyMessage {
   return {
     title: 'Chore-Ganizer',
     body: `${a.template.title} — ${a.template.points} pts, due today`,
@@ -33,7 +33,7 @@ export function dueSoonBody(a: AssignmentInfo): NtfyMessage {
   }
 }
 
-export function badgeEarnedBody(badge: { name: string; description: string; emoji: string }): NtfyMessage {
+export function badgeEarnedMessage(badge: { name: string; description: string; emoji: string }): NtfyMessage {
   return {
     title: 'Chore-Ganizer',
     body: `${badge.emoji} Badge earned: ${badge.name} — ${badge.description}`,
@@ -43,7 +43,7 @@ export function badgeEarnedBody(badge: { name: string; description: string; emoj
   }
 }
 
-export function completedBody(a: AssignmentInfo): NtfyMessage {
+export function completedMessage(a: AssignmentInfo): NtfyMessage {
   return {
     title: 'Chore-Ganizer',
     body: `${a.template.title} — +${a.template.points} points earned`,
@@ -53,7 +53,7 @@ export function completedBody(a: AssignmentInfo): NtfyMessage {
   }
 }
 
-export function overdueBody(a: AssignmentInfo, now = new Date()): NtfyMessage {
+export function overdueMessage(a: AssignmentInfo, now = new Date()): NtfyMessage {
   const due = new Date(a.dueDate.toISOString().slice(0, 10))
   const today = new Date(now.toISOString().slice(0, 10))
   const days = Math.round((today.getTime() - due.getTime()) / 86400000)
@@ -67,7 +67,7 @@ export function overdueBody(a: AssignmentInfo, now = new Date()): NtfyMessage {
   }
 }
 
-export function nudgeBody(a: AssignmentInfo, parentName: string): NtfyMessage {
+export function nudgeMessage(a: AssignmentInfo, parentName: string): NtfyMessage {
   return {
     title: 'Chore-Ganizer',
     body: `Gentle reminder 👀 "${a.template.title}" is waiting · from ${parentName}`,
@@ -77,7 +77,7 @@ export function nudgeBody(a: AssignmentInfo, parentName: string): NtfyMessage {
   }
 }
 
-export function testBody(): NtfyMessage {
+export function testMessage(): NtfyMessage {
   return {
     title: 'Test notification',
     body: 'If you can see this, notifications are working.',

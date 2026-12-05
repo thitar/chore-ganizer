@@ -2,7 +2,7 @@ import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { generateOccurrences } from './recurring.service'
 import { isNtfyConfigured, sendNtfy } from './notification.service'
-import { assignedBody, dueSoonBody } from './notification.formatters'
+import { assignedMessage, dueSoonMessage } from './notification.formatters'
 import * as choreInstance from './chore-instance'
 
 const TEMPLATE_SELECT = {
@@ -36,7 +36,7 @@ export async function create(data: {
     },
   })
 
-  if (enriched) void sendNtfy(enriched.assignedTo.ntfyTopic, assignedBody(enriched))
+  if (enriched) void sendNtfy(enriched.assignedTo.ntfyTopic, assignedMessage(enriched))
 
   return enriched ?? created
 }
@@ -136,7 +136,7 @@ export async function notifyDueSoon(
 
   for (const item of dueItems) {
     const topic = item.assignedTo!.ntfyTopic!
-    const message = dueSoonBody({
+    const message = dueSoonMessage({
       id: item.id,
       template: { title: item.template.title, points: item.template.points },
       dueDate: new Date(item.dueDate + 'T00:00:00Z'),

@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { isNtfyConfigured, getNtfyConfig, getOverdueConfig } from '../config/notifications'
-import { completedBody, testBody, type NtfyMessage } from './notification.formatters'
+import { completedMessage, testMessage, type NtfyMessage } from './notification.formatters'
 
 export { isNtfyConfigured, getOverdueConfig }
 
@@ -53,7 +53,7 @@ export async function sendTestNotification(userId: number): Promise<boolean> {
   if (!user?.ntfyTopic) {
     throw new AppError('No ntfy topic is set for this user', 400)
   }
-  return sendNtfy(user.ntfyTopic, testBody())
+  return sendNtfy(user.ntfyTopic, testMessage())
 }
 
 export async function notifyParentsOfChoreCompletion(assignment: {
@@ -66,7 +66,7 @@ export async function notifyParentsOfChoreCompletion(assignment: {
       where: { role: 'PARENT' },
       select: { ntfyTopic: true },
     })
-    const message = completedBody(assignment)
+    const message = completedMessage(assignment)
     for (const parent of parents) void sendNtfy(parent.ntfyTopic, message)
   } catch (err) {
     console.warn(
