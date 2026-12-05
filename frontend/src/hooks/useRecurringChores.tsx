@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as recurringApi from '../api/recurring.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useRecurringChores() {
   const queryClient = useQueryClient()
@@ -15,18 +16,12 @@ export function useRecurringChores() {
 
   const createMutation = useMutation({
     mutationFn: recurringApi.create,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recurring-chores'] })
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-    },
+    onSuccess: () => announce(queryClient, 'recurringChoreCreated'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: recurringApi.delete_,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recurring-chores'] })
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-    },
+    onSuccess: () => announce(queryClient, 'recurringChoreDeleted'),
   })
 
   return {

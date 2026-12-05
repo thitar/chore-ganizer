@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as usersApi from '../api/users.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useUsers() {
   const queryClient = useQueryClient()
@@ -11,12 +12,12 @@ export function useUsers() {
 
   const createMutation = useMutation({
     mutationFn: usersApi.createUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: () => announce(queryClient, 'usersChanged'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: usersApi.deleteUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: () => announce(queryClient, 'usersChanged'),
   })
 
   return {

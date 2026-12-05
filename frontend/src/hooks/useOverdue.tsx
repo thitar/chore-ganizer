@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as overdueApi from '../api/overdue.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useOverdue() {
   const queryClient = useQueryClient()
@@ -16,24 +17,14 @@ export function useOverdue() {
   const cancelMutation = useMutation({
     mutationFn: ({ id, type, penalty }: { id: number; type: 'REGULAR' | 'RECURRING'; penalty: number }) =>
       overdueApi.cancelOverdue(id, type, penalty),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['overdue'] })
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-      queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      if ((data.penaltyPoints ?? 0) > 0) {
-        queryClient.invalidateQueries({ queryKey: ['points'] })
-        queryClient.invalidateQueries({ queryKey: ['points', 'gamification'] })
-      }
-    },
+    onSuccess: (data) =>
+      announce(queryClient, (data.penaltyPoints ?? 0) > 0 ? 'choreCancelledWithPenalty' : 'choreCancelled'),
   })
 
   const rescheduleMutation = useMutation({
     mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) =>
       overdueApi.rescheduleOverdue(id, dueDate),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['overdue'] })
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-    },
+    onSuccess: () => announce(queryClient, 'choreRescheduled'),
   })
 
   return {

@@ -11,6 +11,7 @@ import { Avatar } from '../components/ui/Avatar'
 import { BadgeGrid } from '../components/BadgeGrid'
 import { Toast } from '../components/ui/Toast'
 import * as usersApi from '../api/users.api'
+import { announce } from '../lib/queryInvalidation'
 
 function generateRandomTopic(username: string): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -105,7 +106,7 @@ export function ProfilePage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      announce(queryClient, 'passwordChanged')
       setPasswordSuccess('Password updated!')
     } catch (err: any) {
       setPasswordError(err?.response?.data?.error?.message ?? 'Failed to update password.')
@@ -120,8 +121,7 @@ export function ProfilePage() {
     setIsUpdatingColor(true)
     try {
       await usersApi.updateColor(color)
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      announce(queryClient, 'userColorChanged')
       setColorSuccess('Color updated!')
     } catch (err: any) {
       setColorError(err?.response?.data?.error?.message ?? 'Failed to update color.')
@@ -135,8 +135,7 @@ export function ProfilePage() {
     setIsUpdatingTopic(true)
     try {
       await usersApi.updateNtfyTopic(topicValue || null)
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      announce(queryClient, 'notificationTopicChanged')
       setTopicEdit(false)
       setTopicSuccess('Topic saved!')
     } catch (err: any) {
@@ -182,8 +181,7 @@ export function ProfilePage() {
     try {
       const value = familyValueMap[userId] || null
       await usersApi.updateUserNtfyTopic(userId, value)
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      announce(queryClient, 'notificationTopicChanged')
       setFamilyEditMap((prev) => ({ ...prev, [userId]: false }))
       setTopicSuccess('Family member topic saved!')
     } catch (err: any) {

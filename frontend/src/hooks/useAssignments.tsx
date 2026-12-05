@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import * as assignmentsApi from '../api/assignments.api'
 import * as recurringApi from '../api/recurring.api'
+import { announce } from '../lib/queryInvalidation'
 
 export function useAssignments() {
   const queryClient = useQueryClient()
@@ -16,48 +17,33 @@ export function useAssignments() {
 
   const createMutation = useMutation({
     mutationFn: assignmentsApi.create,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+    onSuccess: () => announce(queryClient, 'choreCreated'),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Parameters<typeof assignmentsApi.update>[1] }) =>
       assignmentsApi.update(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+    onSuccess: () => announce(queryClient, 'choreUpdated'),
   })
 
   const completeMutation = useMutation({
     mutationFn: assignmentsApi.complete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-      queryClient.invalidateQueries({ queryKey: ['overdue'] })
-      queryClient.invalidateQueries({ queryKey: ['points'] })
-      queryClient.invalidateQueries({ queryKey: ['points', 'gamification'] })
-      queryClient.invalidateQueries({ queryKey: ['games'] })
-    },
+    onSuccess: () => announce(queryClient, 'choreCompleted'),
   })
 
   const completeRecurringMutation = useMutation({
     mutationFn: recurringApi.complete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-      queryClient.invalidateQueries({ queryKey: ['overdue'] })
-      queryClient.invalidateQueries({ queryKey: ['points'] })
-      queryClient.invalidateQueries({ queryKey: ['points', 'gamification'] })
-      queryClient.invalidateQueries({ queryKey: ['games'] })
-    },
+    onSuccess: () => announce(queryClient, 'choreCompleted'),
   })
 
   const uncompleteMutation = useMutation({
     mutationFn: assignmentsApi.uncomplete,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] })
-      queryClient.invalidateQueries({ queryKey: ['points'] })
-    },
+    onSuccess: () => announce(queryClient, 'choreReverted'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: assignmentsApi.delete_,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+    onSuccess: () => announce(queryClient, 'choreDeleted'),
   })
 
   return {
