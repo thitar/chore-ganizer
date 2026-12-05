@@ -176,7 +176,8 @@ describe('assignmentService.create', () => {
 describe('assignmentService.create — ntfy disabled', () => {
   it('does not fire ntfy fetch when NTFY_BASE_URL is unset', async () => {
     const ns = require('../../services/notification.service')
-    jest.spyOn(ns, 'notifyChoreAssigned').mockImplementation(() => {})
+    // Unconfigured ntfy makes sendNtfy resolve false without fetching.
+    jest.spyOn(ns, 'sendNtfy').mockResolvedValue(false)
 
     const created = {
       id: 1, choreTemplateId: 1, assignedToId: 2, dueDate: new Date('2026-07-15'),
@@ -199,7 +200,7 @@ describe('assignmentService.create — ntfy disabled', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(result).toBe(enriched)
     fetchSpy.mockRestore()
-    ns.notifyChoreAssigned.mockRestore()
+    ns.sendNtfy.mockRestore()
   })
 })
 

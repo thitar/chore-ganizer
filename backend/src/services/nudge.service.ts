@@ -31,11 +31,11 @@ export async function nudge({ id, type, parentId }: { id: number; type: choreIns
     throw new AppError('You already nudged this chore. Try again soon.', 429)
   }
 
-  const { title, body, priority, tags, click } = nudgeBody(
+  const message = nudgeBody(
     { id, template: row.template, dueDate: row.dueDate },
     parent?.name ?? 'your parent'
   )
-  const sent = await sendNtfy(row.assignedTo.ntfyTopic, title, body, { priority, tags, click })
+  const sent = await sendNtfy(row.assignedTo.ntfyTopic, message)
   if (!sent) {
     await choreInstance.releaseNudge({ id, type }, row.lastNudgedAt)
     throw new AppError('Failed to deliver the reminder. Please try again.', 502)

@@ -258,8 +258,7 @@ export async function awardBadges(userId: number): Promise<void> {
     })
     if (!user?.ntfyTopic) return
     for (const badge of newlyEarned) {
-      const { title, body, priority, tags, click } = badgeEarnedBody(badge)
-      await sendNtfy(user.ntfyTopic, title, body, { priority, tags, click })
+      await sendNtfy(user.ntfyTopic, badgeEarnedBody(badge))
     }
   } catch (err) {
     console.warn(

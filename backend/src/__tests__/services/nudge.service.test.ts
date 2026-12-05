@@ -42,9 +42,13 @@ describe('nudgeService.nudge', () => {
 
     expect(sendNtfy).toHaveBeenCalledWith(
       'alice-topic',
-      'Chore-Ganizer',
-      'Gentle reminder 👀 "Load dishwasher" is waiting · from Dad',
-      { priority: 3, tags: ['bell', 'eyes'], click: '/chores/5' }
+      {
+        title: 'Chore-Ganizer',
+        body: 'Gentle reminder 👀 "Load dishwasher" is waiting · from Dad',
+        priority: 3,
+        tags: ['bell', 'eyes'],
+        click: '/chores/5',
+      }
     )
     expect(prisma.choreAssignment.updateMany).toHaveBeenCalledWith({
       where: { id: 5, status: 'PENDING', OR: [{ lastNudgedAt: null }, { lastNudgedAt: { lt: expect.any(Date) } }] },
@@ -66,9 +70,7 @@ describe('nudgeService.nudge', () => {
 
     expect(sendNtfy).toHaveBeenCalledWith(
       'alice-topic',
-      'Chore-Ganizer',
-      'Gentle reminder 👀 "Make Bed" is waiting · from Mom',
-      expect.anything()
+      expect.objectContaining({ body: 'Gentle reminder 👀 "Make Bed" is waiting · from Mom' })
     )
     expect(prisma.recurringOccurrence.updateMany).toHaveBeenCalledWith({
       where: { id: 9, status: 'PENDING', OR: [{ lastNudgedAt: null }, { lastNudgedAt: { lt: expect.any(Date) } }] },

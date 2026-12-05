@@ -2,28 +2,7 @@ import { prisma } from '../config/prisma'
 import { sendNtfy, isNtfyConfigured, getOverdueConfig } from './notification.service'
 import { overdueBody } from './notification.formatters'
 import * as choreInstance from './chore-instance'
-
-export function localDateStr(date: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date)
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-  return `${get('year')}-${get('month')}-${get('day')}`
-}
-
-export function localTime(date: Date, timezone: string): { hour: number; minute: number } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date)
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0'
-  return { hour: Number(get('hour')), minute: Number(get('minute')) }
-}
+import { localDateStr, localTime } from './local-time'
 
 export async function notifyOverdue(now = new Date()): Promise<void> {
   if (!isNtfyConfigured) return
@@ -46,7 +25,7 @@ export async function notifyOverdue(now = new Date()): Promise<void> {
   const parents = await prisma.user.findMany({ where: { role: 'PARENT' }, select: { ntfyTopic: true } })
 
   for (const item of overdueItems) {
-    const { title, body, priority, tags, click } = overdueBody(
+    const message = overdueBody(
       { id: item.id, template: item.template, dueDate: item.dueDate },
       now
     )
@@ -55,12 +34,10 @@ export async function notifyOverdue(now = new Date()): Promise<void> {
     if (!(await choreInstance.markOverdueNotified({ id: item.id, type: item.type }, now))) continue
 
     if (item.assignedTo?.ntfyTopic) {
-      void sendNtfy(item.assignedTo.ntfyTopic, title, body, { priority, tags, click })
+      void sendNtfy(item.assignedTo.ntfyTopic, message)
     }
     for (const parent of parents) {
-      if (parent.ntfyTopic) {
-        void sendNtfy(parent.ntfyTopic, title, body, { priority, tags, click })
-      }
+      void sendNtfy(parent.ntfyTopic, message)
     }
   }
 }
