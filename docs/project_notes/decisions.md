@@ -101,7 +101,7 @@ Date-ordered Architectural Decision Records (ADRs).
 - The app stores `dueDate` as UTC-midnight `DateTime` values; the family's actual timezone is CET/CEST.
 
 **Decision:**
-- Use the `NOTIFY_TIMEZONE` start-of-day boundary for **both** the overdue list (`listOverdue()` computes `startOfTodayInTz`) and the notification sweep's overdue decision. The sweep's send-hour gate stays `NOTIFY_OVERDUE_HOUR` in the same timezone. A chore is overdue once its local due date in `NOTIFY_TIMEZONE` is strictly before today's local date.
+- Use the `NOTIFY_TIMEZONE` start-of-day boundary for **both** the overdue list (`listOverdue()` uses `startOfLocalDay` from `services/local-time.ts`) and the notification sweep's overdue decision. The sweep's send-hour gate stays `NOTIFY_OVERDUE_HOUR` in the same timezone. A chore is overdue once its local due date in `NOTIFY_TIMEZONE` is strictly before today's local date.
 - `listOverdue(now = new Date())` threads the instant as an optional parameter so the boundary is unit-testable, mirroring `notifyOverdue(now)`.
 
 **Alternatives Considered:**

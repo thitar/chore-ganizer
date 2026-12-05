@@ -42,6 +42,6 @@ Specs use `.spec.ts` (unit tests use `.test.ts(x)`); run with `npm run test:e2e`
 
 ## Static checks
 
-- `npm run check:conventions` (repo root) — `scripts/check-conventions.sh`, CI job `conventions`. Enforces owner-file rules (`axios.create`, `invalidateQueries`, `PointLog` writes, the CSRF cookie literal); each failure message names the fix.
+- `npm run check:conventions` (repo root) — `scripts/check-conventions.sh`, CI job `conventions`. Enforces owner-file rules (`axios.create`, `invalidateQueries`, `PointLog` writes, timezone math in `services/local-time.ts`, the CSRF cookie literal) and that every backticked camelCase name in `docs/ARCHITECTURE.md`, `decisions.md` and `key_facts.md` still exists outside Markdown; each failure message names the fix.
 - `npm run typecheck:isolated` (repo root) — typechecks both packages the way CI does. An in-place `tsc` walks up and borrows `@types`/packages from the root `node_modules` (Playwright) or any `node_modules` above the repo, so it can pass locally and fail in CI (PR #295: `process` in `vite.config.ts`). Run it after adding a dependency, a `types` entry, or Node globals.
 - No ESLint/Prettier config exists in either package. Security scanning lives in `.github/workflows/security.yml`; tests, typecheck, build and Docker validation in `.github/workflows/quality.yml`.

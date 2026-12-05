@@ -5,7 +5,7 @@ Agent-specific gotchas and pointers. System design: [docs/ARCHITECTURE.md](./doc
 ## Before you open a PR
 
 - **Version bump**: every PR that changes app behaviour bumps `APP_VERSION` — process and file map in [docs/VERSION_MAP.md](./docs/VERSION_MAP.md). If unsure of the number, ask the user.
-- **Conventions**: `npm run check:conventions` (repo root; CI job `conventions`) enforces which files may call `axios.create`, `invalidateQueries`, and `PointLog` writes, and the CSRF cookie literal. Its failure message names the fix.
+- **Conventions**: `npm run check:conventions` (repo root; CI job `conventions`) enforces which files own `axios.create`, `invalidateQueries`, `PointLog` writes and timezone math, the CSRF cookie literal, and that code names in ARCHITECTURE/decisions/key_facts still exist. Its failure message names the fix.
 
 ## Running and testing
 
