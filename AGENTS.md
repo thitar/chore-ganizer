@@ -9,8 +9,9 @@ Agent-specific gotchas and pointers. System design: [docs/ARCHITECTURE.md](./doc
 
 ## Running and testing
 
-- Local dev: `cd backend && npm install && npm run dev` (:3010), `cd frontend && npm install && npm run dev` (:5173, proxies `/api` to the backend). Node 20.19+ (Vite 8 requires it).
+- Local dev: `cd backend && npm install && npm run dev` (:3010), `cd frontend && npm install && npm run dev` (:5173, proxies `/api` to the backend). Node version: `.nvmrc` (npm refuses unsupported versions).
 - Before running or writing any test — backend Jest (needs a DB bootstrap first), frontend Vitest, or Playwright e2e — read [docs/TESTING.md](./docs/TESTING.md).
+- PR review loop: `scripts/pr-loop.sh` (`wait`/`checks`/`findings`) prints only failing checks and bot findings.
 - To try a change in a real browser, use the `run-isolated` skill (`scripts/uat/start.sh`): the Docker deployment already holds :3010 on this machine.
 
 ## Gotchas

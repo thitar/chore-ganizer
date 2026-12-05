@@ -26,7 +26,7 @@ DATABASE_URL="file:./dev.db" npm test
 
 ## Frontend (`frontend/`, Vitest)
 
-`npm test` (`vitest run`). `src/test/setup.ts` only wires `jest-dom` matchers and `cleanup()`; there is no shared `utils.tsx`, mock-data factory or `renderWithRouter`. Mock API modules per test with `vi.mock()`. Typecheck with `npx tsc --noEmit` (app) and `npx tsc -p tsconfig.node.json --noEmit` (`vite.config.ts`).
+`npm test` (`vitest run`). `src/test/setup.ts` only wires `jest-dom` matchers and `cleanup()`; there is no shared `utils.tsx`, mock-data factory or `renderWithRouter`. Mock API modules per test with `vi.mock()`. Typecheck with `npx tsc --noEmit` (app) and `npx tsc -p tsconfig.node.json --noEmit` (`vite.config.ts`) — but see `typecheck:isolated` below before trusting a local pass.
 
 ## E2E (`e2e/`, Playwright, repo root)
 
@@ -43,4 +43,5 @@ Specs use `.spec.ts` (unit tests use `.test.ts(x)`); run with `npm run test:e2e`
 ## Static checks
 
 - `npm run check:conventions` (repo root) — `scripts/check-conventions.sh`, CI job `conventions`. Enforces owner-file rules (`axios.create`, `invalidateQueries`, `PointLog` writes, the CSRF cookie literal); each failure message names the fix.
+- `npm run typecheck:isolated` (repo root) — typechecks both packages the way CI does. An in-place `tsc` walks up and borrows `@types`/packages from the root `node_modules` (Playwright) or any `node_modules` above the repo, so it can pass locally and fail in CI (PR #295: `process` in `vite.config.ts`). Run it after adding a dependency, a `types` entry, or Node globals.
 - No ESLint/Prettier config exists in either package. Security scanning lives in `.github/workflows/security.yml`; tests, typecheck, build and Docker validation in `.github/workflows/quality.yml`.
