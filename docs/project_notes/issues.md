@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Retro guardrails after #286
+- `scripts/check-conventions.sh` (CI job `conventions`) enforces owner-file rules; isolated UAT launcher `scripts/uat/` + env-overridable Vite port/proxy; CLAUDE.md slimmed 13 KB → 2.4 KB (testing detail → `docs/TESTING.md`); new `CODING_STANDARDS.md`; VERSION_MAP uses `npm version --no-git-tag-version`.
+
+---
+
 ### 2026-12-05 — Query invalidation by domain event (v3.16.1, closes #286)
 - `frontend/src/lib/queryInvalidation.ts` maps each domain event to the queries it invalidates; all hooks + `ProfilePage` announce events. Fixes the stale calendar after completing a chore (only overdue-cancel invalidated `['calendar']`).
 

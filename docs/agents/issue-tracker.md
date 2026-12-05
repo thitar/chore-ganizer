@@ -3,7 +3,8 @@
 Issues for this repo live in **GitHub Issues** for `thitar/chore-ganizer`.
 
 - Create issues with: `gh issue create`
-- List/open issues with: `gh issue list`, `gh issue view <number>`
+- List issues with: `gh issue list`
+- Read an issue with: `gh issue view <number> --json title,body,labels,comments` (plain `gh issue view` has printed nothing here)
 - The repo remote is `git@github.com:thitar/chore-ganizer.git`
 
 ## PRs as a request surface
