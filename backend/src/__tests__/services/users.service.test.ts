@@ -77,6 +77,25 @@ describe('usersService.createUser', () => {
     ).rejects.toMatchObject({ statusCode: 400 })
   })
 
+  it('rejects a CodeQL ReDoS-shaped email quickly (no polynomial backtracking)', async () => {
+    // "!@!." followed by many "!." with no valid ending: the old domain pattern
+    // [^\s@]+\.[^\s@]+$ backtracked quadratically on this.
+    const email = '!@!.' + '!.'.repeat(50_000) + ' '
+    const started = Date.now()
+    await expect(
+      usersService.createUser({ name: 'X', email, password: 'password123', role: 'CHILD', color: '#000000' })
+    ).rejects.toMatchObject({ statusCode: 400 })
+    expect(Date.now() - started).toBeLessThan(200)
+  })
+
+  it('rejects emails with empty domain labels', async () => {
+    for (const email of ['a@.home.local', 'a@home..local', 'a@home.local.']) {
+      await expect(
+        usersService.createUser({ name: 'X', email, password: 'password123', role: 'CHILD', color: '#000000' })
+      ).rejects.toMatchObject({ statusCode: 400 })
+    }
+  })
+
   it('throws 400 on short password', async () => {
     await expect(
       usersService.createUser({ name: 'X', email: 'new@home.local', password: '12345', role: 'CHILD', color: '#000' })

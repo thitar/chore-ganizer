@@ -20,16 +20,11 @@ describe('getGames', () => {
     prisma.gameHighScore.findUnique.mockResolvedValue(null)
 
     await expect(gamesService.getGames(1, 'PARENT')).resolves.toEqual({
-      PONG: { unlocked: true, personalBest: null, leaderboard: null },
-      SNAKE: { unlocked: true, personalBest: null, leaderboard: null },
-      BREAKOUT: { unlocked: true, personalBest: null, leaderboard: null },
-      SPACE_INVADERS: { unlocked: true, personalBest: null, leaderboard: null },
-      FLAPPY_BIRD: { unlocked: true, personalBest: null, leaderboard: null },
-      pong: { unlocked: true, personalBest: null, leaderboard: null },
-      snake: { unlocked: true, personalBest: null, leaderboard: null },
-      breakout: { unlocked: true, personalBest: null, leaderboard: null },
-      space_invaders: { unlocked: true, personalBest: null, leaderboard: null },
-      flappy_bird: { unlocked: true, personalBest: null, leaderboard: null },
+      PONG: { unlocked: true, unlockLabel: '10 Chores', personalBest: null, leaderboard: null },
+      SNAKE: { unlocked: true, unlockLabel: '20 Chores', personalBest: null, leaderboard: null },
+      BREAKOUT: { unlocked: true, unlockLabel: '30 Chores', personalBest: null, leaderboard: null },
+      SPACE_INVADERS: { unlocked: true, unlockLabel: '50 Chores', personalBest: null, leaderboard: null },
+      FLAPPY_BIRD: { unlocked: true, unlockLabel: '100 Points', personalBest: null, leaderboard: null },
     })
     expect(prisma.userBadge.findUnique).not.toHaveBeenCalled()
     expect(prisma.gameHighScore.findMany).not.toHaveBeenCalled()
@@ -39,16 +34,11 @@ describe('getGames', () => {
     prisma.userBadge.findUnique.mockResolvedValue(null)
 
     await expect(gamesService.getGames(2, 'CHILD')).resolves.toEqual({
-      PONG: { unlocked: false, personalBest: null, leaderboard: null },
-      SNAKE: { unlocked: false, personalBest: null, leaderboard: null },
-      BREAKOUT: { unlocked: false, personalBest: null, leaderboard: null },
-      SPACE_INVADERS: { unlocked: false, personalBest: null, leaderboard: null },
-      FLAPPY_BIRD: { unlocked: false, personalBest: null, leaderboard: null },
-      pong: { unlocked: false, personalBest: null, leaderboard: null },
-      snake: { unlocked: false, personalBest: null, leaderboard: null },
-      breakout: { unlocked: false, personalBest: null, leaderboard: null },
-      space_invaders: { unlocked: false, personalBest: null, leaderboard: null },
-      flappy_bird: { unlocked: false, personalBest: null, leaderboard: null },
+      PONG: { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null },
+      SNAKE: { unlocked: false, unlockLabel: '20 Chores', personalBest: null, leaderboard: null },
+      BREAKOUT: { unlocked: false, unlockLabel: '30 Chores', personalBest: null, leaderboard: null },
+      SPACE_INVADERS: { unlocked: false, unlockLabel: '50 Chores', personalBest: null, leaderboard: null },
+      FLAPPY_BIRD: { unlocked: false, unlockLabel: '100 Points', personalBest: null, leaderboard: null },
     })
     expect(prisma.gameHighScore.findUnique).not.toHaveBeenCalled()
     expect(prisma.gameHighScore.findMany).not.toHaveBeenCalled()
@@ -62,16 +52,11 @@ describe('getGames', () => {
     prisma.gameHighScore.findMany.mockResolvedValue([])
 
     await expect(gamesService.getGames(2, 'CHILD')).resolves.toEqual({
-      PONG: { unlocked: true, personalBest: null, leaderboard: [] },
-      SNAKE: { unlocked: false, personalBest: null, leaderboard: null },
-      BREAKOUT: { unlocked: false, personalBest: null, leaderboard: null },
-      SPACE_INVADERS: { unlocked: false, personalBest: null, leaderboard: null },
-      FLAPPY_BIRD: { unlocked: false, personalBest: null, leaderboard: null },
-      pong: { unlocked: true, personalBest: null, leaderboard: [] },
-      snake: { unlocked: false, personalBest: null, leaderboard: null },
-      breakout: { unlocked: false, personalBest: null, leaderboard: null },
-      space_invaders: { unlocked: false, personalBest: null, leaderboard: null },
-      flappy_bird: { unlocked: false, personalBest: null, leaderboard: null },
+      PONG: { unlocked: true, unlockLabel: '10 Chores', personalBest: null, leaderboard: [] },
+      SNAKE: { unlocked: false, unlockLabel: '20 Chores', personalBest: null, leaderboard: null },
+      BREAKOUT: { unlocked: false, unlockLabel: '30 Chores', personalBest: null, leaderboard: null },
+      SPACE_INVADERS: { unlocked: false, unlockLabel: '50 Chores', personalBest: null, leaderboard: null },
+      FLAPPY_BIRD: { unlocked: false, unlockLabel: '100 Points', personalBest: null, leaderboard: null },
     })
   })
 
@@ -85,6 +70,7 @@ describe('getGames', () => {
 
     const pongEntry = {
       unlocked: true,
+      unlockLabel: '10 Chores',
       personalBest: 42,
       leaderboard: [
         { user: { id: 3, name: 'Sam', color: '#10B981' }, score: 99 },
@@ -93,6 +79,7 @@ describe('getGames', () => {
     }
     const snakeEntry = {
       unlocked: true,
+      unlockLabel: '20 Chores',
       personalBest: 42,
       leaderboard: [
         { user: { id: 3, name: 'Sam', color: '#10B981' }, score: 99 },
@@ -101,6 +88,7 @@ describe('getGames', () => {
     }
     const breakoutEntry = {
       unlocked: true,
+      unlockLabel: '30 Chores',
       personalBest: 42,
       leaderboard: [
         { user: { id: 3, name: 'Sam', color: '#10B981' }, score: 99 },
@@ -109,6 +97,7 @@ describe('getGames', () => {
     }
     const spaceInvadersEntry = {
       unlocked: true,
+      unlockLabel: '50 Chores',
       personalBest: 42,
       leaderboard: [
         { user: { id: 3, name: 'Sam', color: '#10B981' }, score: 99 },
@@ -117,6 +106,7 @@ describe('getGames', () => {
     }
     const flappyBirdEntry = {
       unlocked: true,
+      unlockLabel: '100 Points',
       personalBest: 42,
       leaderboard: [
         { user: { id: 3, name: 'Sam', color: '#10B981' }, score: 99 },
@@ -129,11 +119,6 @@ describe('getGames', () => {
       BREAKOUT: breakoutEntry,
       SPACE_INVADERS: spaceInvadersEntry,
       FLAPPY_BIRD: flappyBirdEntry,
-      pong: pongEntry,
-      snake: snakeEntry,
-      breakout: breakoutEntry,
-      space_invaders: spaceInvadersEntry,
-      flappy_bird: flappyBirdEntry,
     })
     expect(prisma.gameHighScore.findMany).toHaveBeenNthCalledWith(1, {
       where: {

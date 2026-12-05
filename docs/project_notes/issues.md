@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Game catalogue as one source + Pong-era dead code removed (v3.16.5)
+- `GAME_DEFS` → `services/games.catalog.ts`; backend parity test against the frontend registry; `unlockLabel` from `BADGE_CATALOG` via the API; unknown `gameId` → 400; registry-driven `GamesPage.test.tsx`; legacy `/pong/scores`, lowercase aliases, `Pong*` types and `getGameEntry` deleted. https://github.com/thitar/chore-ganizer/issues/288
+
+---
+
 ### 2026-12-05 — Retro guardrails after #304
 - `check:conventions` gains two rules: timezone math only in `services/local-time.ts` (the DST bug Hermes caught), and backticked code names in ARCHITECTURE/decisions/key_facts must still exist (stale wrapper names in ADR-001/key_facts). Other findings added to #301.
 

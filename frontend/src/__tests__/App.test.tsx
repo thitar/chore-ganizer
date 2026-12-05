@@ -33,7 +33,7 @@ describe('App games route', () => {
       logout: vi.fn(),
     })
     ;(useGames as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: { pong: { unlocked: false, personalBest: null, leaderboard: null } },
+      data: { PONG: { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null } },
       isLoading: false,
       error: null,
     })

@@ -18,7 +18,7 @@ vi.mock('../hooks/useAuth', () => ({
 
 vi.mock('../hooks/useOverdue', () => ({ useOverdue: vi.fn() }))
 vi.mock('../hooks/useAssignments', () => ({ useAssignments: vi.fn() }))
-vi.mock('../hooks/useGames', () => ({ useGames: vi.fn().mockReturnValue({ data: { pong: { unlocked: true } } }) }))
+vi.mock('../hooks/useGames', () => ({ useGames: vi.fn().mockReturnValue({ data: { PONG: { unlocked: true } } }) }))
 vi.mock('../hooks/usePoints', () => ({
   useMyPoints: vi.fn(),
   useLeaderboard: vi.fn(),

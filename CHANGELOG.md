@@ -5,6 +5,20 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.5] - 2026-12-05
+
+### Fixed
+- Email validation on user creation could take seconds on a crafted address (polynomial regex backtracking, CodeQL `js/polynomial-redos`); the pattern is now linear and also rejects empty domain labels like `a@home..local` (#307).
+
+### Changed
+- One game catalogue: `GAME_DEFS` moves to `backend/src/services/games.catalog.ts`, and a backend test fails if its game ids differ from the frontend registry's or if a game's unlock badge isn't in `BADGE_CATALOG` (#288).
+- `GET /api/games/me` entries carry `unlockLabel` (the unlock badge's name from `BADGE_CATALOG`); the frontend registry no longer keeps its own copy (#288).
+- `POST /api/games/:gameId/scores` rejects an unknown game id with 400 (`VALIDATION_ERROR`) before reaching the service, instead of 404 (#288).
+- `GamesPage.test.tsx` builds its cases from the registry, so adding a game needs no test edits (#288).
+
+### Removed
+- Pong-era back-compat: the legacy `POST /api/games/pong/scores` route, the lowercase game-id aliases in `GET /api/games/me`, the frontend's lowercase fallback, the unused `Pong*` type aliases and `getGameEntry` (#288).
+
 ## [3.16.4] - 2026-12-05
 
 ### Fixed

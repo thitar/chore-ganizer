@@ -20,11 +20,11 @@ const parent = { id: 1, email: 'dad@test.com', name: 'Dad', role: 'PARENT', colo
 const child = { id: 2, email: 'alice@test.com', name: 'Alice', role: 'CHILD', color: '#F59E0B' }
 
 function gamesRecord(pong: GameStatus, snake: GameStatus): GamesSummary {
-  return { PONG: pong, SNAKE: snake, pong, snake }
+  return { PONG: pong, SNAKE: snake }
 }
 
-const LOCKED: GameStatus = { unlocked: false, personalBest: null, leaderboard: null }
-const UNLOCKED: GameStatus = { unlocked: true, personalBest: null, leaderboard: null }
+const LOCKED: GameStatus = { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }
+const UNLOCKED: GameStatus = { unlocked: true, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }
 
 function renderNav(
   user: typeof parent,

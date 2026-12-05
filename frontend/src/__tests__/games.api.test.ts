@@ -20,13 +20,11 @@ describe('games.api', () => {
   })
 
   it('fetches games as a per-game record keyed by gameId', async () => {
-    const pongEntry = { unlocked: true, personalBest: 10, leaderboard: [] }
-    const snakeEntry = { unlocked: false, personalBest: null, leaderboard: null }
+    const pongEntry = { unlocked: true, unlockLabel: '10 Chores', personalBest: 10, leaderboard: [] }
+    const snakeEntry = { unlocked: false, unlockLabel: '10 Chores', personalBest: null, leaderboard: null }
     const record = {
       PONG: pongEntry,
       SNAKE: snakeEntry,
-      pong: pongEntry,
-      snake: snakeEntry,
     }
     getMock.mockResolvedValue({ data: { data: record } })
 

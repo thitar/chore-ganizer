@@ -1,7 +1,8 @@
 import bcrypt from 'bcrypt'
 import { prisma } from '../config/prisma'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Domain labels exclude "." so each dot has one way to match: linear time (CodeQL js/polynomial-redos).
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 const HEX_REGEX = /^#[0-9A-Fa-f]{6}$/
 
 function required(name: 'BOOTSTRAP_PARENT_NAME' | 'BOOTSTRAP_PARENT_EMAIL' | 'BOOTSTRAP_PARENT_PASSWORD') {

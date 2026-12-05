@@ -12,6 +12,15 @@ Date-ordered log of bugs and their solutions.
 
 ---
 
+### 2026-12-05 - Email validation regex was polynomial (ReDoS)
+
+- **Issue**: CodeQL `js/polynomial-redos` (high) on `users.service.ts` `EMAIL_REGEX`, surfaced on PR #307 because that PR touched the `validate()` middleware on the data-flow path. Existed on `main`: a 100 KB `!@!.!.!.…` email took ~7 s to reject.
+- **Root Cause**: Domain part `[^\s@]+\.[^\s@]+$`: the class also matches `.`, so every dot could be either, giving quadratic backtracking.
+- **Solution**: `/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/` (labels exclude `.`), in `users.service.ts` and `scripts/bootstrap-parent.ts`. Also rejects empty labels (`a@home..local`).
+- **Prevention**: In a regex on user input, keep adjacent repeated parts disjoint (no char both class and separator). Timing test in `users.service.test.ts`.
+
+---
+
 ### 2026-12-04 - Concurrent completions double-awarded points
 
 - **Issue**: Two simultaneous complete requests for one chore (e.g. a double-tap, or child and parent at once) both returned 200 and wrote two `EARNED` entries. Flagged by the Hermes review on PR #293; existed on `main` too.

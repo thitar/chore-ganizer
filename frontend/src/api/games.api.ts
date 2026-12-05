@@ -9,6 +9,8 @@ export interface GameLeaderboardEntry {
 
 export interface GameStatus {
   unlocked: boolean
+  /** Name of the badge that unlocks the game, e.g. "10 Chores". */
+  unlockLabel: string
   personalBest: number | null
   leaderboard: GameLeaderboardEntry[] | null
 }
@@ -19,13 +21,6 @@ export interface GameScoreResult {
   personalBest: number
   isNewBest: boolean
 }
-
-// Legacy type aliases — `GamesPage` now uses the keyed `GamesSummary` + generic
-// `submitScore(gameId, score)`, but these aliases remain for any external code
-// that still imports the historic `Pong*` names and for docs referencing them.
-export type PongLeaderboardEntry = GameLeaderboardEntry
-export type PongStatus = GameStatus
-export type PongScoreResult = GameScoreResult
 
 export async function getGames(): Promise<GamesSummary> {
   const response = await api.get('/me')
