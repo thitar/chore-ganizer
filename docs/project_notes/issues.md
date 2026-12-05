@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-05 — Shared game loop for the five canvases (v3.16.3)
+- `useGameLoop` + `GameCanvas` replace five copied rAF loops and canvas/Restart markup; shared `canvasHarness` for canvas tests; new SnakeCanvas test; GamesPage's duplicate Restart removed. Issue #287, PR https://github.com/thitar/chore-ganizer/pull/302
+
+---
+
 ### 2026-12-05 — Retro guardrails after #295 review loop
 - `scripts/pr-loop.sh` (compact CI/bot-review loop); `npm run typecheck:isolated` (catches types borrowed from root/home `node_modules`); Node version single-sourced in `.nvmrc` + per-package `engines` enforced by `.npmrc` `engine-strict`; CODING_STANDARDS rule for background-process lifecycle in scripts.
 
