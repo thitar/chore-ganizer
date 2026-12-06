@@ -5,6 +5,12 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.7] - 2026-12-07
+
+### Changed
+- Due-soon pushes ("due today") now come from the 5-minute notification sweep instead of from loading the assignment list. Each open chore due today in `NOTIFY_TIMEZONE` gets one push to its assignee at the first sweep at/after `NOTIFY_OVERDUE_HOUR` (default 08:00), whether or not anyone opens the app. "Today" is the local date in `NOTIFY_TIMEZONE`, not UTC (#305).
+- `GET /api/assignments` no longer sends pushes or writes `dueNotifiedAt` (#305).
+
 ## [3.16.6] - 2026-12-06
 
 ### Added

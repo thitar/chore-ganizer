@@ -330,181 +330,38 @@ describe('assignmentService.delete_', () => {
   })
 })
 
-describe('assignmentService.getAll - notification sweep', () => {
-  let fetchSpy: jest.SpyInstance
-
-  function makeRegularItem(overrides: Record<string, unknown> = {}) {
-    const today = new Date()
-    return {
-      id: 1,
-      choreTemplateId: 1,
-      assignedToId: 3,
-      dueDate: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())),
-      status: 'PENDING',
-      dueNotifiedAt: null,
-      completedAt: null,
-      pointsAwarded: null,
-      notes: null,
-      createdAt: new Date('2026-06-01T00:00:00Z'),
-      template: { id: 1, title: 'Wash Dishes', points: 10, category: 'kitchen' },
-      assignedTo: { id: 3, name: 'Alice', color: '#10B981', ntfyTopic: 'alice-topic' },
-      ...overrides,
-    }
-  }
-
-  function makeRecurringItem(overrides: Record<string, unknown> = {}) {
-    const today = new Date()
-    return {
-      id: 10,
-      recurringChoreId: 5,
-      assignedToId: 3,
-      dueDate: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())),
-      status: 'PENDING',
-      dueNotifiedAt: null,
-      completedAt: null,
-      pointsAwarded: null,
-      createdAt: new Date('2026-06-01T00:00:00Z'),
-      chore: {
-        id: 5,
-        choreTemplateId: 1,
-        template: { id: 1, title: 'Sweep Floor', points: 5, category: 'kitchen' },
-      },
-      assignedTo: { id: 3, name: 'Alice', color: '#10B981', ntfyTopic: 'alice-topic' },
-      ...overrides,
-    }
-  }
-
-  function tomorrow(): Date {
-    const today = new Date()
-    return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1))
-  }
-
-  beforeEach(() => {
-    fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response())
-    jest.clearAllMocks()
-    delete require.cache[require.resolve('../../services/assignment.service')]
+describe('assignmentService.getAll - no notifications', () => {
+  it('sends no ntfy pushes and writes no dueNotifiedAt stamps, even for a chore due today', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response())
+    const now = new Date()
     prisma.recurringChore.findMany.mockResolvedValue([])
     prisma.recurringOccurrence.findMany.mockResolvedValue([])
-    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 1 })
-    prisma.recurringOccurrence.updateMany.mockResolvedValue({ count: 1 })
-    assignmentService = require('../../services/assignment.service')
-  })
-
-  afterEach(() => {
-    fetchSpy.mockRestore()
-  })
-
-  it('does not fire when a concurrent getAll already claimed the due-soon stamp', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([makeRegularItem()])
-    prisma.choreAssignment.updateMany.mockResolvedValue({ count: 0 })
-
-    await assignmentService.getAll(1, 'PARENT')
-    await new Promise((resolve) => setImmediate(resolve))
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('fires ntfy fetch with correct payload for due-today un-notified item', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([makeRegularItem()])
-
-    await assignmentService.getAll(1, 'PARENT')
-    await new Promise((resolve) => setImmediate(resolve))
-
-    expect(fetchSpy).toHaveBeenCalledWith(
-      'https://ntfy.example.com/alice-topic',
-      expect.objectContaining({
-        method: 'POST',
-        body: 'Wash Dishes — 10 pts, due today',
-        headers: expect.objectContaining({
-          Title: 'Chore-Ganizer',
-          Priority: '4',
-          Tags: 'warning,alarm_clock',
-        }),
-      })
-    )
-    expect(prisma.choreAssignment.updateMany).toHaveBeenCalledWith({
-      where: { id: 1, dueNotifiedAt: null },
-      data: { dueNotifiedAt: expect.any(Date) },
-    })
-  })
-
-  it('does not fire for already-notified due-today item', async () => {
     prisma.choreAssignment.findMany.mockResolvedValue([
-      makeRegularItem({ dueNotifiedAt: new Date() }),
+      {
+        id: 1,
+        choreTemplateId: 1,
+        assignedToId: 3,
+        dueDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
+        status: 'PENDING',
+        dueNotifiedAt: null,
+        completedAt: null,
+        pointsAwarded: null,
+        notes: null,
+        createdAt: new Date('2026-06-01T00:00:00Z'),
+        template: { id: 1, title: 'Wash Dishes', points: 10, category: 'kitchen' },
+        assignedTo: { id: 3, name: 'Alice', color: '#10B981', ntfyTopic: 'alice-topic' },
+      },
     ])
-
-    await assignmentService.getAll(1, 'PARENT')
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(prisma.choreAssignment.updateMany).not.toHaveBeenCalled()
-  })
-
-  it('does not fire for item due tomorrow', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([
-      makeRegularItem({ dueDate: tomorrow() }),
-    ])
-
-    await assignmentService.getAll(1, 'PARENT')
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('does not fire when assignedTo.ntfyTopic is null', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([
-      makeRegularItem({ assignedTo: { id: 3, name: 'Alice', color: '#10B981', ntfyTopic: null } }),
-    ])
-
-    await assignmentService.getAll(1, 'PARENT')
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('does not fire for COMPLETED item', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([
-      makeRegularItem({ status: 'COMPLETED' }),
-    ])
-
-    await assignmentService.getAll(1, 'PARENT')
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('getAll still succeeds and logs warning when fetch throws after optimistic write', async () => {
-    fetchSpy.mockRestore()
-    const localFetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Network error'))
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    prisma.choreAssignment.findMany.mockResolvedValue([makeRegularItem()])
 
     try {
-      const result = await assignmentService.getAll(1, 'PARENT')
+      await assignmentService.getAll(1, 'PARENT')
       await new Promise((resolve) => setImmediate(resolve))
 
-      expect(result).toHaveLength(1)
-      expect(result[0].id).toBe(1)
-      // Optimistic write happens before the network call, so updateMany IS called
-      expect(prisma.choreAssignment.updateMany).toHaveBeenCalled()
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[ntfy] send failed'))
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(prisma.choreAssignment.updateMany).not.toHaveBeenCalled()
+      expect(prisma.recurringOccurrence.updateMany).not.toHaveBeenCalled()
     } finally {
-      warnSpy.mockRestore()
-      localFetchSpy.mockRestore()
+      fetchSpy.mockRestore()
     }
-  })
-
-  it('REGULAR + RECURRING both trigger notifications', async () => {
-    prisma.choreAssignment.findMany.mockResolvedValue([makeRegularItem()])
-    prisma.recurringOccurrence.findMany.mockResolvedValue([makeRecurringItem()])
-
-    await assignmentService.getAll(1, 'PARENT')
-    await new Promise((resolve) => setImmediate(resolve))
-
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
-    expect(prisma.choreAssignment.updateMany).toHaveBeenCalledWith({
-      where: { id: 1, dueNotifiedAt: null },
-      data: { dueNotifiedAt: expect.any(Date) },
-    })
-    expect(prisma.recurringOccurrence.updateMany).toHaveBeenCalledWith({
-      where: { id: 10, dueNotifiedAt: null },
-      data: { dueNotifiedAt: expect.any(Date) },
-    })
   })
 })

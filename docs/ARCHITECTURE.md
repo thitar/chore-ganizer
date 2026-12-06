@@ -108,7 +108,7 @@ Lifetime points (for levels) are served from `User.lifetimePoints` via `getLifet
 
 Push notifications go through [ntfy.sh](https://ntfy.sh) (or a self-hosted ntfy server) via `NTFY_BASE_URL`. Every push is an `NtfyMessage` (`title`, `body`, `priority`, `tags`, app-relative `click` path) built by a formatter in `notification.formatters.ts` (`assignedMessage`, `overdueMessage`, …) and handed straight to `sendNtfy(topic, message)`, which owns the URL, absolute click link, headers, timeout and error handling. Pattern is fire-and-forget: `void sendNtfy(...)` is called from a service, never `await`ed in a route handler, and all errors are caught inside `notification.service.ts` so a notification failure never fails the underlying request. If `NTFY_BASE_URL` is unset, `isNtfyConfigured` is `false` and sends silently no-op (logged once at startup, not per-request).
 
-Triggered from: chore assigned, chore due soon (lazy sweep piggybacked on the existing assignment-listing query, no cron job), and badge earned.
+Triggered from: chore assigned, chore due soon and chore overdue (both from the 5-minute in-process sweep in `server.ts`: `notifyDueSoon`, `notifyOverdue`), and badge earned.
 
 There is no in-app notification center and no per-event notification toggles in the current backend — ntfy push is the only push channel. SMTP is available for password recovery emails (optional, disabled when `SMTP_*` env vars are unset).
 
