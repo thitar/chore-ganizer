@@ -2,7 +2,9 @@
 # Builds the backend + frontend stack from local Dockerfiles.
 #
 # Usage:
-#   docker compose up --build -d
+#   ./docker-compose.sh up --build -d
+# (the wrapper passes GIT_COMMIT and syncs APP_VERSION; plain `docker compose`
+# works too, but /api/health then reports commit "unknown")
 #
 # Configuration is read from the .env file in the same directory.
 
