@@ -5,6 +5,13 @@ All notable changes to the Chore-Ganizer project will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.6] - 2026-12-06
+
+### Added
+- `GET /api/health` reports `version` (from `backend/package.json`) and `commit` (the git commit the image was built from), on both the healthy and the 503 response, so one `curl` shows what is deployed (#308).
+- Both images record the build's git commit in `/etc/chore-ganizer/COMMIT` (`GIT_COMMIT` build arg). `./docker-compose.sh` passes `git rev-parse --short HEAD`, with `-dirty` for uncommitted changes, and the ghcr publish workflow passes the pushed commit. A bare `docker build` records `unknown` (#308).
+- `scripts/pr-loop.sh merged <pr>` exits non-zero unless the PR is `MERGED`; agents run it before post-merge cleanup (#308).
+
 ## [3.16.5] - 2026-12-05
 
 ### Fixed

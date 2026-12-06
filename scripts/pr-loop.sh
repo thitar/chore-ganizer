@@ -4,6 +4,8 @@
 #   scripts/pr-loop.sh findings [pr]        bot findings (hermes' latest Findings, graphify inline comments)
 #   scripts/pr-loop.sh wait     [pr] [sha]  block until checks finish and hermes reviewed <sha>
 #                                           (default: PR head), then print checks + findings
+#   scripts/pr-loop.sh merged   <pr>        exit 0 only if the PR is MERGED; run it before any
+#                                           post-merge cleanup (switching to main, deleting the branch)
 # Bots: hermes-homelab-thitar reviews every push (issue comment, "Reviewed head: <sha>").
 #       graphify-labs reviews only the first push (PR review + inline comments).
 set -euo pipefail
@@ -52,6 +54,17 @@ findings() {
     || true
 }
 
+# "Merged" from a human is a claim to verify: an open or closed-unmerged PR's
+# branch must not be deleted. Needs an explicit PR number, since after
+# switching to main there is no current-branch PR to fall back on.
+merged() {
+  local state
+  state=$(gh pr view "$pr" --json state -q .state 2>/dev/null) \
+    || { echo "merged: lookup FAILED for PR #$pr - do not clean up" >&2; return 1; }
+  if [ "$state" = MERGED ]; then echo "PR #$pr: MERGED"; return 0; fi
+  echo "PR #$pr is $state, not MERGED - do not clean up" >&2; return 1
+}
+
 wait_review() {
   local sha=${3:-$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null)}
   # --watch returns at once while no checks are reported yet or the lookup fails,
@@ -70,10 +83,11 @@ wait_review() {
   echo "head ${sha:0:7} (hermes reviewed it: $reviewed)"; checks || true; findings
 }
 
-[ -n "$pr" ] || case "$cmd" in checks|findings|wait) echo "no PR for this branch; pass a PR number" >&2; exit 2;; esac
+[ -n "$pr" ] || case "$cmd" in checks|findings|wait|merged) echo "no PR for this branch; pass a PR number" >&2; exit 2;; esac
 case "$cmd" in
   checks) checks ;;
   findings) findings ;;
   wait) wait_review "$@" ;;
-  *) sed -n '2,8p' "$0"; exit 2 ;;
+  merged) merged ;;
+  *) sed -n '2,10p' "$0"; exit 2 ;;
 esac

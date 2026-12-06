@@ -89,7 +89,7 @@ There is no `OVERDUE_PENALTY_*`, `SLOW_REQUEST_THRESHOLD_MS`, `COMPRESSION_ENABL
 
 - `/api/health` — the **only** health endpoint. Runs `prisma.user.count()`; `200` if the DB responds, `503` if it throws.
 - There is no `/api/health/live`, `/api/health/ready`, `/api/version` or `/api/metrics` endpoint in the current backend.
-- **Deployed version** (the health response carries none): `docker exec chore-ganizer-backend grep -m1 '"version"' package.json` and `docker exec chore-ganizer-frontend cat /etc/chore-ganizer/VERSION`.
+- **Deployed version and commit**: `curl -s localhost:3010/api/health | jq '.data | {version, commit}'` (backend). After a deploy from `main`, `commit` should equal `git rev-parse --short origin/main`; `-dirty` means the build had uncommitted changes, `unknown` means it was built without `./docker-compose.sh`. Frontend: `docker exec chore-ganizer-frontend cat /etc/chore-ganizer/VERSION /etc/chore-ganizer/COMMIT`.
 - Logging is plain `console.log`/`console.warn` to stdout — no structured/JSON logging, no log file, no rotation config.
 
 ### API Response Envelope

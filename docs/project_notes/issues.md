@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-06 — Deploy visibility: version + commit in /api/health; pr-loop `merged` (v3.16.6)
+- `/api/health` carries `version` + `commit` (`config/build-info.ts`); `GIT_COMMIT` build arg → `/etc/chore-ganizer/COMMIT` in both images via `docker-compose.sh` and publish.yml; `scripts/pr-loop.sh merged` gates post-merge cleanup. Split from #301. https://github.com/thitar/chore-ganizer/issues/308
+
+---
+
 ### 2026-12-05 — Game catalogue as one source + Pong-era dead code removed (v3.16.5)
 - `GAME_DEFS` → `services/games.catalog.ts`; backend parity test against the frontend registry; `unlockLabel` from `BADGE_CATALOG` via the API; unknown `gameId` → 400; registry-driven `GamesPage.test.tsx`; legacy `/pong/scores`, lowercase aliases, `Pong*` types and `getGameEntry` deleted. https://github.com/thitar/chore-ganizer/issues/288
 
