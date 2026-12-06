@@ -30,6 +30,11 @@ RUN apk add --no-cache bash
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY --from=build /app/VERSION /etc/chore-ganizer/VERSION
 
+# The git commit this image was built from (next to VERSION). Passed by
+# docker-compose.sh / publish.yml; "unknown" for a bare `docker build`.
+ARG GIT_COMMIT=unknown
+RUN echo "$GIT_COMMIT" > /etc/chore-ganizer/COMMIT
+
 # nginx workers run as the unprivileged "nginx" user; ensure every file is
 # world-readable regardless of the build context's umask (favicon.svg was
 # shipped at 0640 once, causing 403s — see docs/project_notes/bugs.md)

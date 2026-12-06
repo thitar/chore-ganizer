@@ -84,7 +84,7 @@ Note the root `package.json` (used only for Playwright e2e tooling) has its own 
 
 Only one health endpoint currently exists:
 
-- **`GET /api/health`** — runs `prisma.user.count()` to verify DB connectivity. Returns `200` with `{ success: true, data: { status: 'ok', db: { connected: true, users: N }, uptime, timestamp } }` on success, `503` with `{ success: false, data: { status: 'unhealthy', db: { connected: false } } }` if the DB query throws.
+- **`GET /api/health`** — runs `prisma.user.count()` to verify DB connectivity. Returns `200` with `{ success: true, data: { status: 'ok', version, commit, db: { connected: true, users: N }, uptime, timestamp } }` on success, `503` with `{ success: false, data: { status: 'unhealthy', version, commit, db: { connected: false } } }` if the DB query throws. `version` comes from `backend/package.json`; `commit` is the git commit baked into the image by `./docker-compose.sh` (`GIT_COMMIT` build arg → `/etc/chore-ganizer/COMMIT`), with a `-dirty` suffix for uncommitted changes and `unknown` for a bare `docker build` or local dev.
 
 ```bash
 curl http://localhost:3010/api/health

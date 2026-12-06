@@ -13,6 +13,16 @@ fi
 echo "Using APP_VERSION=$APP_VERSION"
 export APP_VERSION
 
+# Bake the checked-out commit into both images (/etc/chore-ganizer/COMMIT,
+# reported by /api/health), so a feature-branch build and a main build of the
+# same version are told apart. "-dirty" marks uncommitted tracked changes.
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+if [ "$GIT_COMMIT" != unknown ] && ! git diff --quiet HEAD 2>/dev/null; then
+    GIT_COMMIT="$GIT_COMMIT-dirty"
+fi
+echo "Using GIT_COMMIT=$GIT_COMMIT"
+export GIT_COMMIT
+
 # Sync .env APP_VERSION if it exists and differs
 if [ -f .env ]; then
     ENV_VERSION=$(grep '^APP_VERSION=' .env | sed 's/APP_VERSION=//')

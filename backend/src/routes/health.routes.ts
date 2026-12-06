@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express'
 import { prisma } from '../config/prisma'
+import { buildInfo } from '../config/build-info'
 
 const router = Router()
 
@@ -11,6 +12,7 @@ router.get('/', async (_req: Request, res: Response) => {
       success: true,
       data: {
         status: 'ok',
+        ...buildInfo,
         db: { connected: true, users: userCount },
         uptime: process.uptime(),
         timestamp: new Date().toISOString(),
@@ -20,7 +22,7 @@ router.get('/', async (_req: Request, res: Response) => {
   } catch (err) {
     res.status(503).json({
       success: false,
-      data: { status: 'unhealthy', db: { connected: false } },
+      data: { status: 'unhealthy', ...buildInfo, db: { connected: false } },
       error: { message: err instanceof Error ? err.message : 'Database unavailable' },
     })
   }

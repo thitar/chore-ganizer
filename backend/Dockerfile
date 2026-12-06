@@ -53,6 +53,13 @@ RUN addgroup -g 1001 -S appuser && \
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+# The git commit this image was built from, reported by /api/health
+# (src/config/build-info.ts). Passed by docker-compose.sh / publish.yml;
+# "unknown" for a bare `docker build`. Declared last so a new commit only
+# rebuilds this layer.
+ARG GIT_COMMIT=unknown
+RUN mkdir -p /etc/chore-ganizer && echo "$GIT_COMMIT" > /etc/chore-ganizer/COMMIT
+
 ENV NODE_ENV=production
 ENV PORT=3010
 ENV DATA_DIR=/opt/app-data/chore-ganizer
