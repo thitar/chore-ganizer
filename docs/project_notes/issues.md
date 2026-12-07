@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-07 — Issues cite file + symbol, not line numbers
+- Rule added to `docs/agents/issue-tracker.md` (read by every agent filing issues, including architecture-review follow-ups). https://github.com/thitar/chore-ganizer/issues/309
+
+---
+
 ### 2026-12-07 — Due-soon pushes move to the 5-minute sweep (v3.16.7)
 - `services/due-soon.notification.service.ts` runs from `server.ts` alongside `notifyOverdue`, gated by `NOTIFY_OVERDUE_HOUR`, local "today" via `local-time.ts`; `assignment.getAll` no longer notifies. https://github.com/thitar/chore-ganizer/issues/305
 
