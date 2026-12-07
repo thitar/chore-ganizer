@@ -2,6 +2,7 @@ import 'dotenv/config'
 import http from 'http'
 import app from './app'
 import { notifyOverdue } from './services/overdue.notification.service'
+import { notifyDueSoon } from './services/due-soon.notification.service'
 
 const PORT = Number(process.env.PORT) || 3010
 const HOST = process.env.HOST || '0.0.0.0'
@@ -9,26 +10,34 @@ const HOST = process.env.HOST || '0.0.0.0'
 // Create HTTP server with the Express app
 const server = http.createServer(app)
 
-const OVERDUE_SWEEP_INTERVAL_MS = 5 * 60 * 1000
-let isOverdueSweepRunning = false
+const NOTIFY_SWEEP_INTERVAL_MS = 5 * 60 * 1000
+let isNotifySweepRunning = false
 
-async function runOverdueSweep(): Promise<void> {
-  if (isOverdueSweepRunning) return
-  isOverdueSweepRunning = true
+async function runSweepStep(name: string, step: () => Promise<void>): Promise<void> {
   try {
-    await notifyOverdue()
+    await step()
   } catch (err) {
-    console.warn(`[overdue] sweep failed: ${err instanceof Error ? err.message : String(err)}`)
-  } finally {
-    isOverdueSweepRunning = false
+    console.warn(`[${name}] sweep failed: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
-const overdueSweepTimer = setInterval(() => {
-  void runOverdueSweep()
-}, OVERDUE_SWEEP_INTERVAL_MS)
+async function runNotifySweep(): Promise<void> {
+  if (isNotifySweepRunning) return
+  isNotifySweepRunning = true
+  try {
+    // Independent steps: one failing doesn't stop the other.
+    await runSweepStep('due-soon', () => notifyDueSoon())
+    await runSweepStep('overdue', () => notifyOverdue())
+  } finally {
+    isNotifySweepRunning = false
+  }
+}
 
-void runOverdueSweep()
+const notifySweepTimer = setInterval(() => {
+  void runNotifySweep()
+}, NOTIFY_SWEEP_INTERVAL_MS)
+
+void runNotifySweep()
 
 server.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`)
@@ -52,13 +61,13 @@ process.on('uncaughtException', (err) => {
 // Graceful shutdown handlers
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down...')
-  clearInterval(overdueSweepTimer)
+  clearInterval(notifySweepTimer)
   server.close(() => process.exit(0))
 })
 
 process.on('SIGINT', () => {
   console.log('SIGINT received, shutting down...')
-  clearInterval(overdueSweepTimer)
+  clearInterval(notifySweepTimer)
   server.close(() => process.exit(0))
 })
 

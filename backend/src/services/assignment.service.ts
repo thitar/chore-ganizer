@@ -1,8 +1,8 @@
 import { prisma } from '../config/prisma'
 import { AppError } from '../middleware/errorHandler'
 import { generateOccurrences } from './recurring.service'
-import { isNtfyConfigured, sendNtfy } from './notification.service'
-import { assignedMessage, dueSoonMessage } from './notification.formatters'
+import { sendNtfy } from './notification.service'
+import { assignedMessage } from './notification.formatters'
 import * as choreInstance from './chore-instance'
 
 const TEMPLATE_SELECT = {
@@ -68,9 +68,7 @@ export async function getAll(userId: number, role: string, fromStr?: string, toS
   const dateFilter = from && to ? { dueDate: { gte: from, lte: to } } : {}
   const where = { ...roleFilter, ...dateFilter }
 
-  const combined = (await choreInstance.list(where)).map(choreInstance.toDto)
-  void notifyDueSoon(combined)
-  return combined
+  return (await choreInstance.list(where)).map(choreInstance.toDto)
 }
 
 export async function update(
@@ -106,52 +104,6 @@ export async function delete_(assignmentId: number) {
 
   await prisma.choreAssignment.delete({ where: { id: assignmentId } })
   return { deleted: true }
-}
-
-export async function notifyDueSoon(
-  items: Array<{
-    id: number
-    type: choreInstance.ChoreType
-    dueDate: string
-    status: string
-    dueNotifiedAt: string | null
-    assignedTo: { ntfyTopic: string | null } | null
-    template: { title: string; points: number }
-  }>
-): Promise<Set<number>> {
-  if (!isNtfyConfigured) return new Set()
-
-  const today = new Date().toISOString().slice(0, 10)
-  const dueItems = items.filter(
-    (i) =>
-      i.dueDate === today &&
-      (i.status === 'PENDING' || i.status === 'PARTIALLY_COMPLETE') &&
-      !i.dueNotifiedAt &&
-      i.assignedTo?.ntfyTopic
-  )
-
-  if (dueItems.length === 0) return new Set()
-
-  const notified = new Set<number>()
-
-  for (const item of dueItems) {
-    const topic = item.assignedTo!.ntfyTopic!
-    const message = dueSoonMessage({
-      id: item.id,
-      template: { title: item.template.title, points: item.template.points },
-      dueDate: new Date(item.dueDate + 'T00:00:00Z'),
-    })
-
-    // Optimistic claim BEFORE the async network call: concurrent getAll()
-    // calls can both see dueNotifiedAt: null, but only one wins the claim,
-    // and only the winner sends.
-    if (!(await choreInstance.markDueNotified({ id: item.id, type: item.type }))) continue
-
-    const ok = await sendNtfy(topic, message)
-    if (ok) notified.add(item.id)
-  }
-
-  return notified
 }
 
 function isRecordNotFoundError(err: unknown): boolean {

@@ -58,8 +58,9 @@ const hasTemplate = (i: ChoreInstance): i is ListedChoreInstance => i.template !
 // Filter over the columns both tables share.
 export interface ChoreWhere {
   assignedToId?: number
-  status?: string
+  status?: string | { in: string[] }
   dueDate?: { gte?: Date; lte?: Date; lt?: Date }
+  dueNotifiedAt?: null
   overdueNotifiedAt?: null
 }
 

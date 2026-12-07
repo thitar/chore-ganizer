@@ -12,6 +12,11 @@ Date-ordered log of completed work and in-progress tickets.
 
 ---
 
+### 2026-12-07 — Due-soon pushes move to the 5-minute sweep (v3.16.7)
+- `services/due-soon.notification.service.ts` runs from `server.ts` alongside `notifyOverdue`, gated by `NOTIFY_OVERDUE_HOUR`, local "today" via `local-time.ts`; `assignment.getAll` no longer notifies. https://github.com/thitar/chore-ganizer/issues/305
+
+---
+
 ### 2026-12-06 — Deploy visibility: version + commit in /api/health; pr-loop `merged` (v3.16.6)
 - `/api/health` carries `version` + `commit` (`config/build-info.ts`); `GIT_COMMIT` build arg → `/etc/chore-ganizer/COMMIT` in both images via `docker-compose.sh` and publish.yml; `scripts/pr-loop.sh merged` gates post-merge cleanup. Split from #301. https://github.com/thitar/chore-ganizer/issues/308
 

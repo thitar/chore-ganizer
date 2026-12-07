@@ -70,7 +70,7 @@ Click-through verification for a running Chore-Ganizer instance. Each item is a 
 - [x] Set an ntfy topic on your profile (Push Notifications section)
 - [x] Have a parent assign you a new chore → a push notification arrives on the subscribed ntfy topic
 - [x] Earn a badge → a badge-earned push notification arrives
-- [x] A chore due today, not yet completed → a due-soon push notification arrives (may take a page load to trigger, since due-soon checks are lazy, not cron-scheduled)
+- [x] A chore due today, not yet completed → a due-soon push notification arrives (sent by the 5-minute sweep at/after `NOTIFY_OVERDUE_HOUR` in `NOTIFY_TIMEZONE`)
 
 ## 8. Profile / family management (parent)
 
