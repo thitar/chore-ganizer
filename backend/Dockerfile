@@ -1,7 +1,7 @@
 # Multi-stage build for backend-v2 (Node.js + Prisma + Express)
 
 # ---- Stage 1: dependencies ----
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 
 # Install build deps
@@ -9,7 +9,7 @@ COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
 
 # ---- Stage 2: build ----
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 # Prisma detects the engine's OpenSSL version via the openssl CLI; without it,
@@ -28,7 +28,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # ---- Stage 3: runtime ----
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 
 # Install runtime deps only
